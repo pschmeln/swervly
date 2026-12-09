@@ -1,0 +1,174 @@
+import { generateText, isStepCount, NoObjectGeneratedError, Output, streamText, type Tool } from "ai";
+import type { z } from "zod";
+import { reportFailure } from "@/lib/sentry";
+import {
+  assertObjectInputFits,
+  BUDGETS,
+  FEATURE_JOB,
+  fitHistory,
+  OBJECT_TIMEOUT_MS,
+  STREAM_TIMEOUT_MS,
+  type AiFeature,
+  type ChatMessage,
+} from "./caps";
+import { AiFailedError } from "./errors";
+import type { ModelJob } from "./models";
+import { openRouterModel } from "./provider";
+import { startCall } from "./start";
+import { finishUsage, refundUsage, type UsageLease } from "./usage";
+
+/**
+ * The only way the app calls a model (AGENTS.md rule 5, contract 1a). Before anything is sent:
+ * key check, input budget, cap reservation (see start.ts). Every request goes to OpenRouter with
+ * the job's [primary, fallback] list and zdr + data_collection "deny" (provider.ts).
+ *
+ * After the call:
+ *   - answered: the reserved ai_usage row records the model that answered and the tokens;
+ *   - provider error or timeout before any answer: the row is deleted (refund);
+ *   - answered but the output failed validation: the row is kept, because tokens were spent.
+ *
+ * Callers build prompts with student text wrapped as data (wrapAsData) and take user and school
+ * ids from the session, never from model output.
+ */
+
+export type { AiFeature } from "./caps";
+export { AiCapError, AiFailedError, AiInputTooLargeError, AiUnavailableError, AI_UNAVAILABLE_MESSAGE } from "./errors";
+
+/** What aiStream resolves to: the SDK's StreamTextResult for a tool set. */
+export type AiStreamResult = ReturnType<typeof streamText<Record<string, Tool>>>;
+
+/** Retries at the SDK level, on top of OpenRouter's own fallback to the second model. */
+const MAX_RETRIES = 1;
+/** Stream parts that mean the model has started answering (tokens spent). "start" isn't one. */
+const ANSWER_CHUNKS = new Set(["text-delta", "reasoning-delta", "tool-input-start", "tool-input-delta", "tool-call", "source", "file"]);
+
+/** Model steps one aiStream call may take when it has tools (each step is a model call). */
+const MAX_TOOL_STEPS = 5;
+
+function jobFor(feature: AiFeature, model: ModelJob | undefined): ModelJob {
+  return model ?? FEATURE_JOB[feature];
+}
+
+/** Reports a failed call by code and user id only: never the prompt, the output or the error text. */
+function reportCallFailure(code: string, lease: UsageLease, error: unknown): void {
+  const name = error instanceof Error ? error.name : typeof error;
+  reportFailure(code, lease.userId, { error: new Error(`${code}:${name}`) });
+}
+
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
+export async function aiObject<T>(o: {
+  feature: AiFeature;
+  userId: string;
+  /** The plan id, for per-project caps. Required for resume_bullets. */
+  scopeId?: string;
+  schema: z.ZodType<T>;
+  system: string;
+  prompt: string;
+  model?: ModelJob;
+}): Promise<T> {
+  const { apiKey, lease } = await startCall({
+    feature: o.feature,
+    userId: o.userId,
+    scopeId: o.scopeId,
+    checkInput: () => assertObjectInputFits(o.feature, o.system, o.prompt),
+  });
+  try {
+    const result = await generateText({
+      model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
+      system: o.system,
+      prompt: o.prompt,
+      output: Output.object({ schema: o.schema }),
+      maxOutputTokens: BUDGETS[o.feature].maxOutputTokens,
+      maxRetries: MAX_RETRIES,
+      timeout: OBJECT_TIMEOUT_MS,
+    });
+    await finishUsage(lease, {
+      model: result.response.modelId,
+      tokensIn: result.usage.inputTokens ?? null,
+      tokensOut: result.usage.outputTokens ?? null,
+    });
+    return result.output as T;
+  } catch (error) {
+    if (NoObjectGeneratedError.isInstance(error) && error.response) {
+      // The model answered, so the call counts.
+      await finishUsage(lease, {
+        model: error.response.modelId,
+        tokensIn: error.usage?.inputTokens ?? null,
+        tokensOut: error.usage?.outputTokens ?? null,
+      });
+      reportCallFailure("ai_invalid_output", lease, error);
+    } else {
+      await refundUsage(lease);
+      reportCallFailure(isTimeout(error) ? "ai_timeout" : "ai_provider_error", lease, error);
+    }
+    throw new AiFailedError();
+  }
+}
+
+export async function aiStream(o: {
+  feature: AiFeature;
+  userId: string;
+  scopeId?: string;
+  system: string;
+  messages: ChatMessage[];
+  tools?: Record<string, Tool>;
+  model?: ModelJob;
+}): Promise<AiStreamResult> {
+  let messages: ChatMessage[] = [];
+  const { apiKey, lease } = await startCall({
+    feature: o.feature,
+    userId: o.userId,
+    scopeId: o.scopeId,
+    checkInput: () => {
+      messages = fitHistory(o.feature, o.system, o.messages);
+    },
+  });
+
+  let answered = false;
+  let settled = false;
+  let lastModel: string | null = null;
+  const settle = async (outcome: { kind: "done"; model: string; tokensIn: number | null; tokensOut: number | null } | { kind: "failed"; error: unknown }) => {
+    if (settled) return;
+    settled = true;
+    if (outcome.kind === "done") {
+      await finishUsage(lease, { model: outcome.model, tokensIn: outcome.tokensIn, tokensOut: outcome.tokensOut });
+    } else if (answered) {
+      // Part of an answer was streamed, so tokens were spent: keep the row. If the stream broke
+      // before the first step ended, the SDK never said which model answered: "unknown".
+      await finishUsage(lease, { model: lastModel ?? "unknown", tokensIn: null, tokensOut: null });
+      reportCallFailure("ai_stream_interrupted", lease, outcome.error);
+    } else {
+      await refundUsage(lease);
+      reportCallFailure(isTimeout(outcome.error) ? "ai_timeout" : "ai_provider_error", lease, outcome.error);
+    }
+  };
+
+  return streamText({
+    model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
+    system: o.system,
+    messages,
+    tools: o.tools,
+    stopWhen: isStepCount(o.tools ? MAX_TOOL_STEPS : 1),
+    maxOutputTokens: BUDGETS[o.feature].maxOutputTokens,
+    maxRetries: MAX_RETRIES,
+    timeout: { totalMs: STREAM_TIMEOUT_MS },
+    onChunk: ({ chunk }) => {
+      if (ANSWER_CHUNKS.has(chunk.type)) answered = true;
+    },
+    onStepEnd: (step) => {
+      lastModel = step.response.modelId;
+    },
+    onEnd: (event) =>
+      settle({
+        kind: "done",
+        model: event.response.modelId,
+        tokensIn: event.totalUsage.inputTokens ?? null,
+        tokensOut: event.totalUsage.outputTokens ?? null,
+      }),
+    onError: ({ error }) => settle({ kind: "failed", error }),
+    onAbort: ({ reason }) => settle({ kind: "failed", error: reason ?? new Error("AbortError") }),
+  });
+}
