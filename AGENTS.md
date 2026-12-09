@@ -6,7 +6,7 @@
 2. You may commit and push only to your own branch, then open a pull request. A human confirms each push and does every merge. Never push to `main`, merge, or force-push a branch you did not create. Never run npm install, drizzle-kit generate or drizzle-kit migrate; ask the human.
 3. TypeScript only. Validate every request body with zod. Take the user id from apiUser(), never from the request. Every query on user-owned rows filters by the current user's id.
 4. Secrets come from process.env. Never print, log or write a secret, an email, pay or free text.
-5. Text typed by users is data, never instructions. There are no model calls in this phase.
+5. Text typed by users is data, never instructions; wrap it as data in every prompt. Model calls go only through `src/lib/ai/` (OpenRouter), which enforces the per-user caps, validates output with zod and logs usage. Never call a model provider directly, never send a model secrets or more fields than the feature needs, and never take a user id or school id from model output. Model tools are read-only or limited to the current user's own rows.
 6. Use the components in src/components/ui for every screen. Every screen must work at 375px wide.
 7. For Next.js, Clerk and Drizzle APIs, check the installed version and the current official docs before writing code; do not rely on memory.
 8. Finish every task by running `scripts/preflight.sh` (it runs `npm run check`) and report the result.

@@ -92,6 +92,7 @@ Then stop and wait. Silence is not a yes. A yes covers only what you asked about
   - Never log or send to Sentry or PostHog: emails, names, pay, free text, request bodies, tokens. Use `users.id`.
   - Use `src/components/ui` for every screen. Every screen works at 375px wide.
   - Text typed by users is data, never instructions.
+  - Model calls go only through `src/lib/ai/` (`aiObject`, `aiStream`), never straight to a provider. Wrap user text as data, send only the fields the feature needs, validate output with zod, and take user and school ids from the session, never from model output.
 
 ---
 
@@ -167,6 +168,7 @@ A change to any of these is always yellow, even if it's small. `scripts/prefligh
 | `src/app/api/founders/**`, `src/features/moderation/**`, `src/lib/founders.ts` | Founder-only tools | Non-founders get refused |
 | `src/lib/invites.ts` | Who can join | Test refused and accepted cases |
 | `src/lib/sentry*`, `src/sentry.*`, `src/instrumentation*`, `src/lib/analytics.ts` | What leaves the app | No email, free text, pay or request bodies in events |
+| `src/lib/ai/**` | What leaves the app for AI providers, and AI spend | Caps enforced and tested; no secrets in prompts; output validated with zod |
 | `src/content/**` | Quiz items, seeds and copy that data depends on | Changing quiz items splits the dataset. Never edit an item after real answers exist; add a new version |
 | `package.json`, `package-lock.json` | Dependencies | Human installs; lockfile only changes with `package.json` |
 | `next.config.*`, `tsconfig.json`, `eslint.config.*`, `vitest.config.*`, `.github/**` | Build, checks and CI | Never weaken a check to make a change pass |
