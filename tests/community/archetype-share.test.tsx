@@ -13,6 +13,11 @@ vi.mock("@/db", async () => {
     }),
   };
 });
+// These tests cover Community's own behavior, so they turn it on. tests/community/hidden.test.tsx covers it off.
+vi.mock("@/lib/audience", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audience")>()),
+  COMMUNITY_ENABLED: true,
+}));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push() {}, refresh() {} }),

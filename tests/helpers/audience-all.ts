@@ -9,6 +9,7 @@ const all = { ...audience, ...audience.audienceRules("all") };
 export const {
   AUDIENCE,
   AUDIENCE_COPY,
+  COMMUNITY_ENABLED,
   audienceRules,
   offersUndecided,
   suggestsMajors,
