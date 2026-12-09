@@ -1,10 +1,13 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { aiUsage } from "@/db/schema";
 import { resultRows } from "@/lib/db-errors";
 import { reportFailure } from "@/lib/sentry";
-import { CAPS, type AiFeature } from "./caps";
+import type { AiFeature } from "./caps";
 import { AiCapError } from "./errors";
+import { reservationStatements } from "./reserve-sql";
+
+export { reservationStatements };
 
 /**
  * Cap reservations (D7, decision B). Neon HTTP has no interactive transactions, so a "count, then
@@ -22,33 +25,6 @@ import { AiCapError } from "./errors";
  */
 
 export type UsageLease = { id: string; userId: string };
-
-function capFilter(userId: string, feature: AiFeature, scopeId: string | undefined) {
-  const cap = CAPS[feature];
-  return sql`user_id = ${userId}::uuid and feature = ${feature}${
-    cap.perScope ? sql` and scope_id = ${scopeId}::uuid` : sql``
-  }${cap.windowSeconds ? sql` and created_at > now() - make_interval(secs => ${cap.windowSeconds})` : sql``}`;
-}
-
-/** The SQL of one reservation batch, in order. Exported for tests. */
-export function reservationStatements(userId: string, feature: AiFeature, scopeId: string | undefined) {
-  const cap = CAPS[feature];
-  if (cap.perScope && !scopeId) throw new Error(`ai_scope_required:${feature}`);
-  const lockKey = cap.perScope ? `ai_usage:${userId}:${feature}:${scopeId}` : `ai_usage:${userId}:${feature}`;
-  const where = capFilter(userId, feature, scopeId);
-  return {
-    lock: sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
-    insert: sql`insert into ai_usage (user_id, feature, scope_id)
-      select ${userId}::uuid, ${feature}, ${cap.perScope ? scopeId! : null}::uuid
-      where (select count(*) from ai_usage where ${where}) < ${cap.limit}
-      returning id`,
-    retryAt: cap.windowSeconds
-      ? sql`select created_at + make_interval(secs => ${cap.windowSeconds}) as retry_at
-          from ai_usage where ${where}
-          order by created_at desc offset ${cap.limit - 1} limit 1`
-      : null,
-  };
-}
 
 /** Reserves one call under the feature's cap, or throws AiCapError with when to try again. */
 export async function reserveUsage(userId: string, feature: AiFeature, scopeId: string | undefined): Promise<UsageLease> {
