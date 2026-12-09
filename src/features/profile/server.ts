@@ -42,7 +42,7 @@ import { captureEvent } from "@/lib/analytics";
 import { pointsLedgerExportQuery, referralOnboardingAward } from "./referrals";
 import { scoreMiniIpip, toProfileVector, VECTOR_VERSION } from "./scoring";
 import { textArraySql } from "./text-array-sql";
-import { resultRows } from "@/lib/db-errors";
+import { isUndefinedTable, resultRows } from "@/lib/db-errors";
 
 const CLERK_ERROR_CODE = /^[a-z0-9_]{1,64}$/;
 
@@ -388,9 +388,11 @@ async function exportAiAndFeedback(userId: string): Promise<AiAndFeedbackExport>
       coopFeedbackExportQuery(userId),
     ]);
     return { aiUsage, advisorChatMessages, coopFeedback };
-  } catch {
-    // Kept separate so a database without migration 0015 still exports everything else.
-    return { aiUsage: [], advisorChatMessages: [], coopFeedback: [] };
+  } catch (error) {
+    // A database without migration 0015 (no such table) still exports everything else. Any
+    // other error fails the export, as it would for the rest of the account.
+    if (isUndefinedTable(error)) return { aiUsage: [], advisorChatMessages: [], coopFeedback: [] };
+    throw error;
   }
 }
 
