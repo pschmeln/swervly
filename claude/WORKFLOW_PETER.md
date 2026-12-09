@@ -13,24 +13,29 @@ Peter's P1 PR creates all of these files, so neither lane waits on the other's c
 ### 1a. AI client: `src/lib/ai/` (owned by Peter)
 ```ts
 // models.ts
-export const MODELS = { project: '<openrouter id>', chat: '<openrouter id>', advisor: '<openrouter id>' };
+export const MODELS = {               // D6: primary + fallback, sent as OpenRouter's model list
+  project: { primary: 'anthropic/claude-sonnet-5.5', fallback: 'moonshotai/kimi-k3.1-pro' },
+  chat:    { primary: 'anthropic/claude-haiku-5.5',  fallback: 'deepseek/deepseek-v4.1-flash' },
+  advisor: { primary: 'anthropic/claude-sonnet-5.5', fallback: 'x-ai/grok-4.7' },
+} as const;
 
 // client.ts
 export type AiFeature =
   | 'project_gen' | 'project_replan' | 'project_chat' | 'resume_bullets' | 'advisor_chat';
 export class AiCapError extends Error {}           // thrown when a D7 cap is hit
 export async function aiObject<T>(o: {
-  feature: AiFeature; userId: string; schema: z.ZodType<T>;
+  feature: AiFeature; userId: string; scopeId?: string;  // scopeId: the plan id, for per-project caps
+  schema: z.ZodType<T>;
   system: string; prompt: string; model?: keyof typeof MODELS;
-}): Promise<T>;                                   // checks cap, calls OpenRouter, validates, logs ai_usage
+}): Promise<T>;                                   // checks cap, calls OpenRouter (zdr: true, data_collection: 'deny'), validates, logs ai_usage and the model that answered
 export function aiStream(o: {
-  feature: AiFeature; userId: string; system: string;
+  feature: AiFeature; userId: string; scopeId?: string; system: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
   tools?: Record<string, Tool>; model?: keyof typeof MODELS;
 }): StreamTextResult;                             // same cap + logging
 
 // caps.ts: the D7 numbers (project_gen 5/week, project_replan 3/week,
-// project_chat 30/day, resume_bullets 3/project, advisor_chat 50/day)
+// project_chat 30/day, resume_bullets 3/project (counted by scopeId), advisor_chat 50/day)
 ```
 
 ### 1b. Action read layer: `src/features/action/read.ts` (owned by Ziang)
@@ -96,7 +101,7 @@ That's all the waiting there is. A 15-minute check-in once a week covers anythin
 
 ### P1. Foundations (first; unblocks Ziang). Branch `claude/foundations`
 - **Migration `0015_ai_advisor_feedback.sql`** (journal `when` above 0014's):
-  - `ai_usage`: `id`, `user_id → users cascade`, `feature` (the 5 values in 1a), `model`, `tokens_in`, `tokens_out`, `created_at`
+  - `ai_usage`: `id`, `user_id → users cascade`, `feature` (the 5 values in 1a), `scope_id` (nullable; the plan id for per-project caps), `model` (the one that answered, primary or fallback), `tokens_in`, `tokens_out`, `created_at`, index on `(user_id, feature, created_at)`
   - `advisor_chat_messages`: `id uuid`, `advisor_user_id → users cascade`, `school_id`, `thread_id uuid`, `role check in ('user','assistant','tool')`, `content`, `tool_calls jsonb`, `created_at`
   - `coop_feedback` (anonymous co-op feedback, L7):
     - `id uuid`, `school_id`
@@ -194,7 +199,7 @@ P1 and P2 in parallel → P3 → P4 → P5 → P6 → P7 → P8. P5 and P6 don't
 ---
 
 ## 4. Peter's own to-dos
-1. **Before P1 merges:** create the OpenRouter key with a monthly credit limit and privacy settings that block data collection and retention. Add `OPENROUTER_API_KEY` in Vercel (Production and Preview). Pick the model ids for `models.ts`.
+1. **Before P1 merges:** create the OpenRouter key with a monthly credit limit and privacy settings that block data collection and retention. Add `OPENROUTER_API_KEY` in Vercel (Production and Preview). Model ids are chosen (D6). Install the AI SDK packages P1 asks for (agents don't run `npm install`).
 2. Apply 0015 to all three databases. Tell Ziang (H-A).
 3. Find the UC co-op office contact link for the P4 form.
 4. Create the read-only Neon role (before P7).
