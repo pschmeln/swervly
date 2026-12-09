@@ -13,6 +13,13 @@ export type Audience = "engineering" | "all";
 
 const CURRENT: Audience = "engineering";
 
+/**
+ * Community is hidden for everyone for now (founder decision L4, Dec 9, 2026). Off: its pages and
+ * API routes return 404, and no page links to it. Founders' moderation and all Community data stay.
+ * Flip this one constant to bring it back.
+ */
+export const COMMUNITY_ENABLED: boolean = false;
+
 /** Major categories a student can pick (src/features/majors/catalog.ts). */
 const ENGINEERING_MAJOR_CATEGORIES: ReadonlySet<string> = new Set([
   "Engineering & Technology",

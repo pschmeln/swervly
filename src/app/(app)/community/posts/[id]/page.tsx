@@ -8,6 +8,7 @@ import { ItemActions } from "@/features/community/components/item-actions";
 import { DELETED_POST, HIDDEN_NOTE, PostTags, SharedCard } from "@/features/community/components/post-card";
 import { hasCommunityTerms, POST_KIND_LABELS, timeAgo } from "@/features/community/rules";
 import { getPost } from "@/features/community/server";
+import { requireCommunityPage } from "@/features/community/enabled";
 import { requireOnboardedUser } from "@/lib/auth";
 import { isFounderEmail } from "@/lib/founders";
 import { ROUTES } from "@/lib/constants";
@@ -15,6 +16,7 @@ import { ROUTES } from "@/lib/constants";
 export const metadata = { title: "Community post" };
 
 export default async function CommunityPostPage({ params }: { params: Promise<{ id: string }> }) {
+  requireCommunityPage();
   const [user, { id }] = await Promise.all([requireOnboardedUser(), params]);
   if (!z.uuid().safeParse(id).success) notFound();
   const founder = isFounderEmail(user.email);

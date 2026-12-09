@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import type { NextMiddleware } from "next/server";
+import { communityHiddenResponse } from "@/features/community/enabled";
 import { clerkFailureDetail } from "@/lib/clerk-failure";
 import { reportFailure } from "@/lib/sentry";
 
@@ -26,6 +27,9 @@ const clerkProxy: NextMiddleware = clerkMiddleware(async (auth, request) => {
 });
 
 const proxy: NextMiddleware = async (request, event) => {
+  // Hidden Community (L4) is a 404 for everyone, before sign-in is checked.
+  const hidden = communityHiddenResponse(request.nextUrl.pathname);
+  if (hidden) return hidden;
   try {
     return await clerkProxy(request, event);
   } catch (error) {
