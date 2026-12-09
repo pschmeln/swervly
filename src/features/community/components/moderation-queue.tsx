@@ -7,6 +7,7 @@ import { Button, Card, ErrorNote } from "@/components/ui";
 import { focusRing } from "@/components/ui/focus-ring";
 import type { ModerationAction, QueueItem } from "@/features/community/moderation";
 import { REPORT_REASON_LABELS, timeAgo } from "@/features/community/rules";
+import { COMMUNITY_ENABLED } from "@/lib/audience";
 import { ROUTES } from "@/lib/constants";
 import { sendCommunity } from "./api";
 
@@ -92,7 +93,8 @@ function QueueRow({ item, actions }: { item: QueueItem; actions: ModerationActio
           ))}
         </ul>
       ) : null}
-      {item.postId ? (
+      {/* The title and full text are shown above, so founders can moderate while Community is hidden. */}
+      {item.postId && COMMUNITY_ENABLED ? (
         <p>
           <Link href={`${ROUTES.community}/posts/${item.postId}`} className={`inline-flex min-h-12 items-center font-medium underline ${focusRing}`}>
             Read in context

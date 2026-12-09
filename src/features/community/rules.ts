@@ -3,6 +3,7 @@ import { FAMILIES } from "@/content/atlas/taxonomy";
 import { careerRoleLabel, EXTRA_CAREER_ROLE_IDS } from "@/features/direction/career-roles";
 import { ROLE_TYPE_VALUES } from "@/features/review/roles";
 import { showsFamily, showsRole } from "@/lib/audience";
+import { ROUTES } from "@/lib/constants";
 
 /**
  * Community rules (item 14, D3). Posts and answers appear at once to other signed-in students
@@ -45,6 +46,14 @@ const FAMILY_IDS = new Set(FAMILIES.map((family) => family.id));
 export const COMMUNITY_ROLE_IDS: readonly string[] = [...ROLE_TYPE_VALUES, ...EXTRA_CAREER_ROLE_IDS].filter(
   (id) => id !== "other" && id !== "insufficient",
 );
+/**
+ * Community posts tagged with one role, across every direction. `all=1` matters: without it,
+ * Community narrows posts to the student's own chosen direction, which could hide them all.
+ */
+export function communityRoleHref(role: string): string {
+  return `${ROUTES.community}?${new URLSearchParams({ role, all: "1" }).toString()}`;
+}
+
 /** Picker options show only roles and areas for the current audience (src/lib/audience.ts); validation still accepts all. */
 export const COMMUNITY_ROLE_OPTIONS = COMMUNITY_ROLE_IDS.filter(showsRole).map((id) => ({ value: id, label: careerRoleLabel(id) })).sort((a, b) =>
   a.label.localeCompare(b.label),

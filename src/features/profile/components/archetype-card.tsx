@@ -1,11 +1,13 @@
 import { Card } from "@/components/ui";
 import { ShareArchetype } from "@/features/community/components/share-archetype";
 import type { ArchetypeCard as ArchetypeCardModel } from "@/features/profile/archetype";
+import { COMMUNITY_ENABLED } from "@/lib/audience";
 
 /**
  * The work-style card (item 18). Plain server markup: same scores, same card.
  * `justFinished` adds the line shown right after the quiz. `share` adds "Share to Community"
- * (item 19); pass whether the student already agreed to the Community rules.
+ * (item 19); pass whether the student already agreed to the Community rules. Never shown while
+ * Community is hidden (COMMUNITY_ENABLED).
  */
 export function ArchetypeCard({
   card,
@@ -32,7 +34,7 @@ export function ArchetypeCard({
       {justFinished ? (
         <p className="mt-4 text-sm text-ink-3">From your quiz just now. Retake it any time and this card updates.</p>
       ) : null}
-      {share ? <ShareArchetype agreed={share.agreed} /> : null}
+      {share && COMMUNITY_ENABLED ? <ShareArchetype agreed={share.agreed} /> : null}
     </Card>
   );
 }

@@ -61,6 +61,7 @@ export const ROUTES = {
   actionSkill: "/api/action/skills/[id]",
   feedback: "/feedback",
   feedbackApi: "/api/feedback",
+  companies: "/companies",
   company: "/companies/[id]",
   companyPreview: "/api/companies/preview",
   skills: "/api/skills",

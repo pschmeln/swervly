@@ -17,6 +17,7 @@ import { employerUsableByUser } from "@/features/review/server";
 import type { CompanyPreviewInput } from "@/features/review/schemas";
 import { isWouldReturn, type WouldReturn } from "@/features/review/would-return";
 import { ApiError } from "@/lib/api";
+import { COMMUNITY_ENABLED } from "@/lib/audience";
 
 type LoadedReview = ReviewForAggregate & { rotationId: string; employerId: string };
 
@@ -109,6 +110,12 @@ export function visibleNoteReviewIds(averages: CompanyAverages): string[] {
   return averages.mine.sharedNotes.flatMap((note) => (note.reviewId ? [note.reviewId] : []));
 }
 
+/** Comments under the given shared notes; none, and no query, while Community is hidden. */
+export async function noteCommentsFor(user: User, reviewIds: string[]): Promise<Record<string, CommentView[]>> {
+  if (!COMMUNITY_ENABLED) return {};
+  return loadReviewComments(user, reviewIds);
+}
+
 /**
  * The company page: the viewer's own major, or the all-majors fallback when that is hidden (item 4),
  * plus the comments on each shared note the viewer can see (item 16).
@@ -124,7 +131,7 @@ export async function companyViewForUser(
   const viewerMajor = publicAggregateMajor(user);
   const loaded = await loadEmployerReviews(employer.id);
   const averages = companyAverages(loaded, viewerMajor, await approvedSkillNames());
-  const noteComments = await loadReviewComments(user, visibleNoteReviewIds(averages));
+  const noteComments = await noteCommentsFor(user, visibleNoteReviewIds(averages));
   return { employerName: employer.name, viewerMajor, noteComments, ...averages };
 }
 
