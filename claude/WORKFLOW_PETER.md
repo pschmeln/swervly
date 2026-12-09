@@ -36,6 +36,7 @@ export function aiStream(o: {
 
 // caps.ts: the D7 numbers (project_gen 5/week, project_replan 3/week,
 // project_chat 30/day, resume_bullets 3/project (counted by scopeId), advisor_chat 50/day)
+// scopeId is required at runtime for resume_bullets: a call without it throws before any network call.
 ```
 
 ### 1b. Action read layer: `src/features/action/read.ts` (owned by Ziang)
@@ -178,7 +179,7 @@ On top of #69:
 Filter: whole school or My caseload. No minimum group size for the named stats. Sections that read `read.ts` show "No project data yet" until H-B.
 
 ### P7. Chatbot data tools + seeded data. Branch `claude/advisor-tools`
-- `src/features/advisors/assistant/tools.ts`, read-only, zod inputs. `schoolId` always comes from the session, never from the model:
+- `src/features/advisors/assistant/tools.ts`, read-only, zod inputs. `schoolId` always comes from the session, never from the model. Each tool checks the advisor's access and the school boundary itself on the server, so no tool relies on another tool or on the chat route having checked first:
   - `listStudents`, `getStudent`
   - `cohortStats({measure, groupBy, filters})`
   - `skillGaps`, `projects` (both through `read.ts`)

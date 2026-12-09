@@ -36,6 +36,7 @@ export function aiStream(o: {
 
 // caps.ts: the D7 numbers (project_gen 5/week, project_replan 3/week,
 // project_chat 30/day, resume_bullets 3/project (counted by scopeId), advisor_chat 50/day)
+// scopeId is required at runtime for resume_bullets: a call without it throws before any network call.
 ```
 
 ### 1b. Action read layer: `src/features/action/read.ts` (owned by Ziang)
@@ -111,7 +112,7 @@ Keep `getActivePlan`, `plan.goalTitle`, `task.status` and `task.title` working: 
 
 ### Z2. Migration 0016 + read layer (after H-A). Branch `cursor/0016-action`
 - **Migration `0016_skills_projects_feedback.sql`** (journal `when` = 0015's + 1000):
-  - `skill_catalog` (**not** `skills`: a `skills` table with uuid ids already exists for the student skill list, so a second `skills` would fail): `id text pk`, `name`, `family`, `description`, `source check in ('onet','founder')`, `onet_element_id`, `active`, timestamps
+  - `action_skills` (**not** `skills`: a `skills` table with uuid ids already exists for the student skill list, so a second `skills` would fail): `id text pk`, `name`, `family`, `description`, `source check in ('onet','founder')`, `onet_element_id`, `active`, timestamps
   - `occupation_skills`: `occupation_id`, `skill_id`, `importance smallint 1..5`, `target_level smallint 1..5`, pk on both
   - `student_skills`: `user_id → users cascade`, `skill_id`, `rating smallint check 1..5`, `source check in ('self','project')`, `updated_at`, pk on both
   - Plan table additions:
@@ -129,7 +130,7 @@ Keep `getActivePlan`, `plan.goalTitle`, `task.status` and `task.title` working: 
   - `service_feedback`: `id`, `user_id → users cascade`, `plan_id → plans set null`, `context check in ('project_complete')`, `rating smallint 1..5`, `worked text`, `change text`, `ok_to_contact boolean default false`, `created_at`
 
   Confirm the real plan and task table names in `schema.ts`.
-- A seed loads `occupation-skills.ts` into `skill_catalog` and `occupation_skills`. `occupation_skills.skill_id` and `student_skills.skill_id` reference `skill_catalog.id`.
+- A seed loads `occupation-skills.ts` into `action_skills` and `occupation_skills`. `occupation_skills.skill_id` and `student_skills.skill_id` reference `action_skills.id`.
 - Implement the bodies in `read.ts` (1b). `onTrack` = tasks done ≥ the tasks planned for the weeks so far. `styleTags` come from `style_profile`. `read.ts` never touches `service_feedback`.
 - Export and deletion cover all the new tables and columns.
 - Apply 0016 to all three databases, in order after 0015. Tell Peter (H-B).
