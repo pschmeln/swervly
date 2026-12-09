@@ -12,7 +12,17 @@ vi.mock("@/db", async () => {
   return fake.fakeDbModule(fake.fakeState);
 });
 
-const mocks = vi.hoisted(() => ({ reports: [] as unknown[][], objectTimeoutMs: 10_000, streamTimeoutMs: 10_000 }));
+const mocks = vi.hoisted(() => ({ reports: [] as unknown[][], objectTimeoutMs: 10_000, streamTimeoutMs: 10_000, streamTextThrows: false }));
+vi.mock("ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("ai")>();
+  return {
+    ...actual,
+    streamText: ((...args: Parameters<typeof actual.streamText>) => {
+      if (mocks.streamTextThrows) throw new TypeError("invalid arguments");
+      return actual.streamText(...args);
+    }) as typeof actual.streamText,
+  };
+});
 vi.mock("@/lib/sentry", () => ({
   reportFailure: (...args: unknown[]) => mocks.reports.push(args),
 }));
@@ -77,6 +87,7 @@ beforeEach(() => {
   mocks.reports.length = 0;
   mocks.objectTimeoutMs = 10_000;
   mocks.streamTimeoutMs = 10_000;
+  mocks.streamTextThrows = false;
   requests = [];
   respond = (body) => jsonResponse(String(body.model), JSON.stringify({ title: "ok" }));
   vi.stubEnv("OPENROUTER_API_KEY", KEY);
@@ -239,6 +250,15 @@ describe("timeouts-refund", () => {
     await result.consumeStream({ onError: () => {} });
     await vi.waitFor(() => expect(fakeState.rows).toHaveLength(0));
     expect(fakeState.statements.some((s) => s.sql.startsWith('delete from "ai_usage"'))).toBe(true);
+  });
+});
+
+describe("stream-start-failure-refunds", () => {
+  it("refunds the slot when streamText throws before starting", async () => {
+    mocks.streamTextThrows = true;
+    await expect(streamCall()).rejects.toBeInstanceOf(AiFailedError);
+    expect(fakeState.rows).toHaveLength(0);
+    expect(requests).toHaveLength(0);
   });
 });
 

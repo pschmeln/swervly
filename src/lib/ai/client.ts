@@ -146,29 +146,39 @@ export async function aiStream(o: {
     }
   };
 
-  return streamText({
-    model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
-    system: o.system,
-    messages,
-    tools: o.tools,
-    stopWhen: isStepCount(o.tools ? MAX_TOOL_STEPS : 1),
-    maxOutputTokens: BUDGETS[o.feature].maxOutputTokens,
-    maxRetries: MAX_RETRIES,
-    timeout: { totalMs: STREAM_TIMEOUT_MS },
-    onChunk: ({ chunk }) => {
-      if (ANSWER_CHUNKS.has(chunk.type)) answered = true;
-    },
-    onStepEnd: (step) => {
-      lastModel = step.response.modelId;
-    },
-    onEnd: (event) =>
-      settle({
-        kind: "done",
-        model: event.response.modelId,
-        tokensIn: event.totalUsage.inputTokens ?? null,
-        tokensOut: event.totalUsage.outputTokens ?? null,
-      }),
-    onError: ({ error }) => settle({ kind: "failed", error }),
-    onAbort: ({ reason }) => settle({ kind: "failed", error: reason ?? new Error("AbortError") }),
-  });
+  try {
+    return startStream();
+  } catch (error) {
+    // streamText threw before starting (bad arguments): nothing was sent, so give the slot back.
+    await settle({ kind: "failed", error });
+    throw new AiFailedError();
+  }
+
+  function startStream(): AiStreamResult {
+    return streamText({
+      model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
+      system: o.system,
+      messages,
+      tools: o.tools,
+      stopWhen: isStepCount(o.tools ? MAX_TOOL_STEPS : 1),
+      maxOutputTokens: BUDGETS[o.feature].maxOutputTokens,
+      maxRetries: MAX_RETRIES,
+      timeout: { totalMs: STREAM_TIMEOUT_MS },
+      onChunk: ({ chunk }) => {
+        if (ANSWER_CHUNKS.has(chunk.type)) answered = true;
+      },
+      onStepEnd: (step) => {
+        lastModel = step.response.modelId;
+      },
+      onEnd: (event) =>
+        settle({
+          kind: "done",
+          model: event.response.modelId,
+          tokensIn: event.totalUsage.inputTokens ?? null,
+          tokensOut: event.totalUsage.outputTokens ?? null,
+        }),
+      onError: ({ error }) => settle({ kind: "failed", error }),
+      onAbort: ({ reason }) => settle({ kind: "failed", error: reason ?? new Error("AbortError") }),
+    });
+  }
 }
