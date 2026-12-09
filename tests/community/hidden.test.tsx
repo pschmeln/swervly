@@ -46,7 +46,7 @@ import { discussionLinksForNode, discussionLinksForRole } from "@/features/atlas
 import { atlasGraph } from "@/features/atlas/graph";
 import type { AtlasNodeId } from "@/features/atlas/types";
 import { ModerationQueue } from "@/features/community/components/moderation-queue";
-import { communityHiddenResponse } from "@/features/community/enabled";
+import { communityHiddenResponse } from "@/features/community/enabled-path";
 import type { QueueItem } from "@/features/community/moderation";
 import { COMMUNITY_ROLE_IDS } from "@/features/community/rules";
 import type { CommentView } from "@/features/community/server";
@@ -145,18 +145,37 @@ describe("signed-out visitors get 404, not a sign-in redirect", () => {
     }
   });
 
-  it("Community API routes answer a JSON 404 from the proxy", async () => {
-    const res = await visit("/api/community/posts");
+  it("Community API routes answer a JSON 404 from the proxy, with or without a trailing segment", async () => {
+    for (const pathname of ["/api/community/posts", "/api/community"]) {
+      const res = await visit(pathname);
+      expect(res.status, pathname).toBe(404);
+      expect(await res.json(), pathname).toEqual({ ok: false, error: { code: "not_found", message: "Not found." } });
+    }
+  });
+
+  it("a trailing slash is still hidden", async () => {
+    // In a real deployment Next first 308s /community/ to /community (before the proxy runs); either way it ends at 404.
+    const res = await visit("/community/");
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ ok: false, error: { code: "not_found", message: "Not found." } });
+    expect(res.headers.get("location")).toBeNull();
   });
 
   it("other paths still go through sign-in, including the founders' moderation API and /companies", async () => {
     for (const pathname of ["/home", "/companies", "/api/founders/community", "/communityish"]) {
       expect((await visit(pathname)).status, pathname).toBe(307);
     }
-    expect(communityHiddenResponse("/founders")).toBeNull();
-    expect(communityHiddenResponse("/api/founders/community")).toBeNull();
+    expect(communityHiddenResponse("/founders", COMMUNITY_ENABLED)).toBeNull();
+    expect(communityHiddenResponse("/api/founders/community", COMMUNITY_ENABLED)).toBeNull();
+  });
+
+  it("/Community is not matched: it goes through sign-in, and Next routes it to its 404, never to Community", async () => {
+    // Next matches static segments case-sensitively, so /Community is not the Community page (Grok checked on next start).
+    expect((await visit("/Community")).status).toBe(307);
+  });
+
+  it("the path check returns nothing at all while Community is on", () => {
+    expect(communityHiddenResponse("/community", true)).toBeNull();
+    expect(communityHiddenResponse("/api/community/posts", true)).toBeNull();
   });
 });
 
@@ -261,18 +280,30 @@ describe("no source file links to Community", () => {
     "src/features/community/directory-filter.ts",
   ]);
 
-  /** Founders/moderation files only. Each entry: why it may mention a Community path. */
-  const ALLOWLIST: Record<string, string> = {
-    // Founders-only queue: calls the founders' moderation API; its "Read in context" link renders only while COMMUNITY_ENABLED.
-    "src/features/community/components/moderation-queue.tsx": "founders moderation",
-  };
+  /**
+   * Single lines, in founders/moderation files only; the rest of each file is scanned. A line is
+   * matched by its exact trimmed text, so editing it puts it back under the scan.
+   */
+  const ALLOWLIST: { file: string; line: string; gate: string }[] = [
+    // Founders-only queue: "Read in context" into a post; renders only inside `item.postId && COMMUNITY_ENABLED`.
+    {
+      file: "src/features/community/components/moderation-queue.tsx",
+      line: "<Link href={`${ROUTES.community}/posts/${item.postId}`} className={`inline-flex min-h-12 items-center font-medium underline ${focusRing}`}>",
+      gate: "{item.postId && COMMUNITY_ENABLED ? (",
+    },
+  ];
+
+  function allowlisted(name: string, line: string): boolean {
+    return ALLOWLIST.some((entry) => entry.file === name && entry.line === line.trim());
+  }
 
   /** Module paths (imports, comments naming a folder) are not links. */
   function withoutModulePaths(text: string): string {
     return text.replace(/(@\/|src\/)(features|app\/\(app\)|app\/api)\/community/g, "");
   }
 
-  const LINK = /\/community|ROUTES\.(community|foundersCommunity)\w*/;
+  /** A hidden Community path. The founders' moderation API (ROUTES.foundersCommunityApi) is not hidden, so it isn't one. */
+  const LINK = /\/community|ROUTES\.community\w*/;
 
   function sourceFiles(): string[] {
     const fromSrc = walk(path.join(ROOT, "src"));
@@ -288,11 +319,10 @@ describe("no source file links to Community", () => {
       const name = rel(file);
       if (name === "src/lib/constants.ts") continue; // checked on its own below
       if (HIDDEN_WITH_COMMUNITY.some((prefix) => name.startsWith(prefix)) && !SCANNED_ANYWAY.has(name)) continue;
-      if (name in ALLOWLIST) continue;
       readFileSync(file, "utf8")
         .split("\n")
         .forEach((line, index) => {
-          if (LINK.test(withoutModulePaths(line))) offenders.push(`${name}:${index + 1}: ${line.trim()}`);
+          if (LINK.test(withoutModulePaths(line)) && !allowlisted(name, line)) offenders.push(`${name}:${index + 1}: ${line.trim()}`);
         });
     }
     expect(offenders).toEqual([]);
@@ -305,10 +335,12 @@ describe("no source file links to Community", () => {
     for (const line of mentions) expect(line).toMatch(/^\s+(community\w*|foundersCommunityApi): "\/[^"]*",?\s*$/);
   });
 
-  it("allowlist entries are founders/moderation files that exist", () => {
-    for (const name of Object.keys(ALLOWLIST)) {
-      expect(name).toMatch(/moderation|founders/);
-      expect(statSync(path.join(ROOT, name)).isFile()).toBe(true);
+  it("each allowlisted line is in a founders/moderation file, appears exactly once, and is still gated", () => {
+    for (const entry of ALLOWLIST) {
+      expect(entry.file).toMatch(/moderation|founders/);
+      const lines = readFileSync(path.join(ROOT, entry.file), "utf8").split("\n").map((line) => line.trim());
+      expect(lines.filter((line) => line === entry.line), entry.file).toHaveLength(1);
+      expect(lines, entry.file).toContain(entry.gate);
     }
   });
 });
