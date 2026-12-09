@@ -27,6 +27,8 @@ import {
   type User,
 } from "@/db/schema";
 import { exportActionData } from "@/features/action/server";
+import { advisorChatExportQuery, coopFeedbackExportQuery } from "@/features/advisors/exports";
+import { aiUsageExportQuery } from "@/lib/ai/usage";
 import { placeByGeoid } from "@/features/location/places";
 import { resolveLocationWrite } from "@/features/location/write";
 import { loadMajorSearchContext } from "@/features/majors/load";
@@ -368,7 +370,29 @@ export type AccountExport = {
   points: PointsLedger[];
   /** The person's advisor account, if they asked for one (item 15). */
   advisor: Awaited<ReturnType<typeof exportAdvisor>>;
+  /** AI calls, the person's advisor-assistant messages, and anonymous co-op feedback they wrote. Migration 0015. */
+  aiAndFeedback: AiAndFeedbackExport;
 };
+
+type AiAndFeedbackExport = {
+  aiUsage: Awaited<ReturnType<typeof aiUsageExportQuery>>;
+  advisorChatMessages: Awaited<ReturnType<typeof advisorChatExportQuery>>;
+  coopFeedback: Awaited<ReturnType<typeof coopFeedbackExportQuery>>;
+};
+
+async function exportAiAndFeedback(userId: string): Promise<AiAndFeedbackExport> {
+  try {
+    const [aiUsage, advisorChatMessages, coopFeedback] = await db.batch([
+      aiUsageExportQuery(userId),
+      advisorChatExportQuery(userId),
+      coopFeedbackExportQuery(userId),
+    ]);
+    return { aiUsage, advisorChatMessages, coopFeedback };
+  } catch {
+    // Kept separate so a database without migration 0015 still exports everything else.
+    return { aiUsage: [], advisorChatMessages: [], coopFeedback: [] };
+  }
+}
 
 async function exportCareerAtlas(userId: string): Promise<AccountExport["careerAtlas"]> {
   try {
@@ -419,6 +443,7 @@ export async function exportAccount(userId: string): Promise<AccountExport> {
     action: await exportActionData(userId),
     points: pointRows,
     advisor: await exportAdvisor(userId),
+    aiAndFeedback: await exportAiAndFeedback(userId),
     assessments: assessmentRows,
     rotations: rotationRows.map((row) => ({
       ...row.rotation,
