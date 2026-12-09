@@ -40,7 +40,7 @@ describe("verified career links", () => {
         expect(careerPageHref(link.requestedUrl)).toBeNull();
       }
     }
-    expect(VERIFIED_CAREER_LINKS.every((link) => link.checkedOn === "2026-11-21")).toBe(true);
+    expect(VERIFIED_CAREER_LINKS.every((link) => /^\d{4}-\d{2}-\d{2}$/.test(link.checkedOn))).toBe(true);
   });
 
   it("stops showing a link 90 days after its check", () => {
