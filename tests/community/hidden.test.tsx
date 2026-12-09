@@ -250,10 +250,16 @@ describe("no source file links to Community", () => {
   /**
    * Community's own code is hidden with it: its pages and routes 404 (tested above), and the
    * components they use render only there or behind COMMUNITY_ENABLED (rendering tests above).
-   * The two components rendered on visible pages are scanned anyway.
+   * Files from those folders that visible pages use (/founders, and /companies with everything its
+   * directory loads and renders) are scanned anyway.
    */
   const HIDDEN_WITH_COMMUNITY = ["src/app/(app)/community/", "src/app/api/community/", "src/features/community/"];
-  const SCANNED_ANYWAY = new Set(["src/features/community/components/moderation-queue.tsx", "src/features/community/components/companies-directory.tsx"]);
+  const SCANNED_ANYWAY = new Set([
+    "src/features/community/components/moderation-queue.tsx",
+    "src/features/community/components/companies-directory.tsx",
+    "src/features/community/directory.ts",
+    "src/features/community/directory-filter.ts",
+  ]);
 
   /** Founders/moderation files only. Each entry: why it may mention a Community path. */
   const ALLOWLIST: Record<string, string> = {
