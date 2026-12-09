@@ -28,11 +28,11 @@ export async function aiObject<T>(o: {
   schema: z.ZodType<T>;
   system: string; prompt: string; model?: keyof typeof MODELS;
 }): Promise<T>;                                   // checks cap, calls OpenRouter (zdr: true, data_collection: 'deny'), validates, logs ai_usage and the model that answered
-export function aiStream(o: {
+export async function aiStream(o: {
   feature: AiFeature; userId: string; scopeId?: string; system: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
   tools?: Record<string, Tool>; model?: keyof typeof MODELS;
-}): StreamTextResult;                             // same cap + logging
+}): Promise<StreamTextResult>;                    // same cap + logging; the cap and key checks finish before the stream starts, so a route can return 429 or "AI unavailable" cleanly
 
 // caps.ts: the D7 numbers (project_gen 5/week, project_replan 3/week,
 // project_chat 30/day, resume_bullets 3/project (counted by scopeId), advisor_chat 50/day)
