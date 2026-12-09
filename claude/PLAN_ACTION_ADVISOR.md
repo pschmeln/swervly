@@ -47,7 +47,9 @@ Both docs carry the same contract and the same two handoffs. This doc holds only
 
   Each occupation skill has a target level (1–5) and an importance (1–5). Gap = importance × max(0, target − rating).
 - **D5.** Timeframe limits: 1–20 hours per week; 2–16 weeks; budget $0 / $25 / $50 / $100 / custom up to $300.
-- **D6.** OpenRouter for all AI. Model ids live in `src/lib/ai/models.ts`. Use only models with structured output and tool calls, and validate everything with zod. Ask for providers that don't collect or keep data. Put a monthly credit limit on the key.
+- **D6.** OpenRouter for all AI. Model ids live in `src/lib/ai/models.ts`. Use only models with structured output and tool calls, and validate everything with zod. Put a monthly credit limit on the key.
+  - **Privacy (Dec 9):** the OpenRouter account enforces Zero Data Retention with Safety Retention off, and **every request also sends `zdr: true` and `data_collection: "deny"`**, with a test that checks both. `data_collection: "deny"` alone is weaker: it still allows endpoints that aren't zero-retention.
+  - **Models (Dec 9, checked against OpenRouter's live zero-retention list):** each job has a primary and a fallback, sent as OpenRouter's model list so a provider outage doesn't stop the feature. `project`: `anthropic/claude-sonnet-5.5`, fallback `moonshotai/kimi-k3.1-pro`. `chat`: `anthropic/claude-haiku-5.5`, fallback `deepseek/deepseek-v4.1-flash`. `advisor`: `anthropic/claude-sonnet-5.5`, fallback `x-ai/grok-4.7`. The Claude models have only one zero-retention endpoint with structured outputs (Google Vertex), which is why the fallbacks matter. Recheck prices before P1 merges. Z5's founder read includes a few projects from the fallback.
 - **D7. Caps:**
   - Per student: 5 project generations a week; 3 schedule adjustments a week; 30 helper messages a day; 3 bullet generations per project.
   - Per advisor: 50 chatbot messages a day.
