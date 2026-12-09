@@ -7,6 +7,7 @@ import { CommunityTabs } from "@/features/community/components/tabs";
 import { directionFamilies, loadDirectoryCompanies } from "@/features/community/directory";
 import { COMMUNITY_ROLE_IDS, hasCommunityTerms } from "@/features/community/rules";
 import { directoryEmployers, listPosts } from "@/features/community/server";
+import { requireCommunityPage } from "@/features/community/enabled";
 import { loadChosenDirection } from "@/features/direction/chosen";
 import { ChosenDirectionLine } from "@/features/direction/components/chosen-direction";
 import { requireOnboardedUser } from "@/lib/auth";
@@ -24,6 +25,7 @@ function one(value: string | string[] | undefined): string {
  * opportunities (item 13). Both start filtered to the chosen direction, with Show all (item 8).
  */
 export default async function CommunityPage({ searchParams }: { searchParams: Params }) {
+  requireCommunityPage();
   const [user, params] = await Promise.all([requireOnboardedUser(), searchParams]);
   const tab = one(params.tab) === "companies" ? "companies" : "posts";
   const chosen = await loadChosenDirection(user.id);

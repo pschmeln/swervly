@@ -200,7 +200,7 @@ export function CareerSuggestions({
         ))}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button href={`${ROUTES.community}?tab=companies`} variant="secondary" className="w-full sm:w-auto">
+        <Button href={ROUTES.companies} variant="secondary" className="w-full sm:w-auto">
           Companies for your direction
         </Button>
         <Button href={ROUTES.reviews} variant="secondary" className="w-full sm:w-auto">

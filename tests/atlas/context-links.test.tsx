@@ -2,10 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+// These tests cover Community's own behavior, so they turn it on. tests/community/hidden.test.tsx covers it off.
+vi.mock("@/lib/audience", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audience")>()),
+  COMMUNITY_ENABLED: true,
+}));
 
 import { FromStudentsCard } from "@/features/atlas/components/atlas-sections";
 import {
-  communityRoleHref,
   discussionLinksForNode,
   discussionLinksForRole,
   MAX_DISCUSSION_LINKS,
@@ -15,7 +19,7 @@ import { atlasGraph } from "@/features/atlas/graph";
 import type { AtlasNodeId } from "@/features/atlas/types";
 import { CareerSuggestions } from "@/features/direction/components/career-suggestions";
 import { RULES_EVIDENCE_LABEL } from "@/features/direction/rules";
-import { COMMUNITY_ROLE_IDS } from "@/features/community/rules";
+import { COMMUNITY_ROLE_IDS, communityRoleHref } from "@/features/community/rules";
 
 const graph = atlasGraph();
 const MECH: AtlasNodeId = "occ:onet:17-2141.00";
@@ -68,7 +72,7 @@ describe("career → Community and Reviews links", () => {
     );
     expect(html).toContain("Ask students about Software");
     expect(html).toContain('href="/community?role=software&amp;all=1"');
-    expect(html).toContain('href="/community?tab=companies"');
+    expect(html).toContain('href="/companies"'); // the directory's own page (P2), not a Community tab
     expect(html).not.toMatch(/<a[^>]*bg-ink text-white[^>]*href="\/(community|reviews)/);
     expect(html).not.toMatch(/<a[^>]*href="\/(community|reviews)[^"]*"[^>]*bg-ink text-white/);
   });

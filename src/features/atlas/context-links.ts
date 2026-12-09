@@ -2,10 +2,9 @@ import { rolesForFamily } from "@/features/atlas/compat";
 import type { AtlasGraph } from "@/features/atlas/graph";
 import type { AtlasNodeId } from "@/features/atlas/types";
 import { familiesAbove } from "@/features/atlas/view";
-import { COMMUNITY_ROLE_IDS } from "@/features/community/rules";
+import { COMMUNITY_ROLE_IDS, communityRoleHref } from "@/features/community/rules";
 import { careerRoleLabel } from "@/features/direction/career-roles";
-import { showsRole } from "@/lib/audience";
-import { ROUTES } from "@/lib/constants";
+import { COMMUNITY_ENABLED, showsRole } from "@/lib/audience";
 
 /**
  * Contextual links from a career to Community and Reviews (V1-01 "Contextual", Nov 24, 2026).
@@ -20,16 +19,11 @@ export const REFLECT_LINE = "Done a co-op or internship in this area? Reflecting
 export type DiscussionLink = { role: string; label: string; href: string };
 
 /**
- * Community posts tagged with one role, across every direction. `all=1` matters: without it,
- * Community narrows posts to the student's own chosen direction, which could hide them all.
+ * Discussion links for a role, or none when Community doesn't tag posts with it, the role is
+ * hidden, or Community itself is hidden (COMMUNITY_ENABLED).
  */
-export function communityRoleHref(role: string): string {
-  return `${ROUTES.community}?${new URLSearchParams({ role, all: "1" }).toString()}`;
-}
-
-/** Discussion links for a role, or none when Community doesn't tag posts with it or it is hidden. */
 export function discussionLinksForRole(role: string): DiscussionLink[] {
-  if (!COMMUNITY_ROLE_IDS.includes(role) || !showsRole(role)) return [];
+  if (!COMMUNITY_ENABLED || !COMMUNITY_ROLE_IDS.includes(role) || !showsRole(role)) return [];
   return [{ role, label: careerRoleLabel(role), href: communityRoleHref(role) }];
 }
 
