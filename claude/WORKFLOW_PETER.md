@@ -200,7 +200,7 @@ P1 and P2 in parallel → P3 → P4 → P5 → P6 → P7 → P8. P5 and P6 don't
 ---
 
 ## 4. Peter's own to-dos
-1. **Before P1 merges:** create the OpenRouter key with a monthly credit limit and privacy settings that block data collection and retention. Add `OPENROUTER_API_KEY` in Vercel (Production and Preview). Model ids are chosen (D6). Install the AI SDK packages P1 asks for (agents don't run `npm install`).
+1. **Before P1 merges:** create the OpenRouter key with a monthly credit limit and privacy settings that block data collection and retention. Add `OPENROUTER_API_KEY` in Vercel for **Production only**, by decision: no Preview or local key. Without the key, `aiObject` and `aiStream` throw `AiUnavailableError` before any network call, and AI features show "AI features aren't available here". Model ids are chosen (D6). Install the AI SDK packages P1 asks for (agents don't run `npm install`).
 2. Apply 0015 to all three databases. Tell Ziang (H-A).
 3. Find the UC co-op office contact link for the P4 form.
 4. Create the read-only Neon role (before P7).
