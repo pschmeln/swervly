@@ -24,13 +24,12 @@ import {
   loadStudentDetail,
   requireStudentAccess,
   setAdvisorGrant,
-  shouldPromptRoster,
   viewStudent,
   type StudentAdvisorState,
 } from "@/features/advisors/access";
 import { AdvisorSharing, NO_VIEWS } from "@/features/advisors/components/advisor-sharing";
 import { StudentDetailView } from "@/features/advisors/components/student-detail";
-import { ADVISOR_CONSENT_VERSION, ADVISOR_FIELD_IDS, ADVISOR_FIELDS, ROSTER_PROMPT } from "@/features/advisors/consent";
+import { ADVISOR_CONSENT_VERSION, ADVISOR_FIELD_IDS } from "@/features/advisors/consent";
 import type { ApprovedAdvisor } from "@/features/advisors/server";
 import { emailHmac } from "@/lib/email-hash";
 
@@ -187,13 +186,7 @@ describe("the student's choice", () => {
     expect(upsert.sql.includes('"revoked_at" = null') || upsert.params.includes(null)).toBe(true);
   });
 
-  it("Home asks only when listed on the roster and never answered", async () => {
-    expect(await shouldPromptRoster(student)).toBe(true);
-    respond = (sql, params) => (sql.includes('from "advisor_grants"') ? [[1]] : model(sql, params));
-    expect(await shouldPromptRoster(student)).toBe(false);
-  });
-
-  it("Settings lists exactly what advisors would see, the roster prompt, and every view", () => {
+  it("Settings shows the v5 notice, no toggle, and every view", () => {
     const state: StudentAdvisorState = {
       school: { id: UC, name: "University of Cincinnati" },
       status: "never",
@@ -202,14 +195,14 @@ describe("the student's choice", () => {
       log: [],
     };
     const html = renderToStaticMarkup(<AdvisorSharing state={state} />);
-    expect(html).toContain(ROSTER_PROMPT.split("'")[0]!);
-    for (const field of ADVISOR_FIELDS) expect(html).toContain(field.label.split("'")[0]!);
-    expect(html).toContain("Your pay");
+    expect(html).toContain("may be given access");
+    expect(html).toContain("Approved advisors at your school: Pat Lee.");
+    expect(html).not.toContain("Share my details");
     expect(html).toContain(NO_VIEWS);
     const sharing = renderToStaticMarkup(
       <AdvisorSharing state={{ ...state, status: "sharing", log: [{ advisorName: "Pat Lee", schoolName: "University of Cincinnati", viewedAt: new Date("2026-11-22T15:00:00Z"), fields: ["profile", "ratings"] }] }} />,
     );
-    expect(sharing).toContain("Stop sharing");
+    expect(sharing).not.toContain("Stop sharing");
     expect(sharing).toContain("Pat Lee");
     expect(sharing).toContain("Saw: Profile basics, Your review ratings, plus any written notes you already chose to share");
   });

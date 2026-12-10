@@ -176,11 +176,11 @@ describe("stats", () => {
 });
 
 describe("privacy", () => {
-  it("version 4 says what advisors see, and the update page lists it", () => {
-    expect(PRIVACY_POLICY_VERSION).toBe(4);
-    expect(POLICY_CHANGES[4]?.join(" ")).toContain("advisors");
+  it("version 5 says what advisors may see, and the update page lists it", () => {
+    expect(PRIVACY_POLICY_VERSION).toBe(5);
+    expect(POLICY_CHANGES[5]?.join(" ")).toContain("advisors may be given access");
     const html = renderToStaticMarkup(<PrivacyPage />);
     expect(html).toContain("keyed hash of each address");
-    expect(html).toContain("fewer than 2 students is hidden");
+    expect(html).toContain("from fewer than 2 students");
   });
 });

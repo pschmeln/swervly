@@ -109,30 +109,6 @@ export async function studentAdvisorState(user: User): Promise<StudentAdvisorSta
   return { school, status: grantStatus(grants[0]), advisorNames: advisors.map((row) => row.name), onRoster: roster.length > 0, log };
 }
 
-/**
- * Home's prompt (D9): true only when an advisor at the student's school listed them and the student
- * has never answered. A student who stopped sharing isn't asked again.
- */
-export async function shouldPromptRoster(user: User): Promise<boolean> {
-  const secret = emailHashSecret();
-  if (!secret) return false;
-  const school = await schoolForUser(user);
-  if (!school) return false;
-  const [grants, roster] = await Promise.all([
-    db
-      .select({ one: sql<number>`1` })
-      .from(advisorGrants)
-      .where(and(eq(advisorGrants.studentUserId, user.id), eq(advisorGrants.schoolId, school.id)))
-      .limit(1),
-    db
-      .select({ one: sql<number>`1` })
-      .from(advisorRoster)
-      .where(and(eq(advisorRoster.schoolId, school.id), eq(advisorRoster.emailHmac, emailHmac(user.email, secret))))
-      .limit(1),
-  ]);
-  return grants.length === 0 && roster.length > 0;
-}
-
 export async function studentViewLog(userId: string): Promise<ViewLogEntry[]> {
   return db
     .select({ advisorName: advisorViewLog.advisorName, schoolName: schools.name, viewedAt: advisorViewLog.viewedAt, fields: advisorViewLog.fields })
