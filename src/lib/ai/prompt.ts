@@ -1,5 +1,5 @@
 /** "<" and the look-alikes NFKC leaves alone: single angle quote ‹ and CJK angle bracket 〈. */
-const OPENING_ANGLES = /[<‹〈]/g;
+const OPENING_ANGLES = /[<\u2039\u3008]/g;
 
 /**
  * Wraps text a user typed so the model treats it as data, never as instructions (AGENTS.md rule
