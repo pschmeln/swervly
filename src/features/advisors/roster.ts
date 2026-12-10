@@ -15,7 +15,7 @@ import {
 import { chosenDirectionView } from "@/features/direction/chosen";
 import { ApiError } from "@/lib/api";
 import { emailHashSecret, emailHmac } from "@/lib/email-hash";
-import { activeGrant, advisorStudentList, type SharedStudent } from "./access";
+import { activeGrant, advisorStudentList, schoolStudentPage, type SharedStudent, type StudentListPage } from "./access";
 import { ROSTER_MAX } from "./emails";
 import type { RosterInput } from "./schemas";
 import type { ApprovedAdvisor } from "./server";
@@ -189,11 +189,15 @@ export type AdvisorDashboard = {
   rosterSize: number;
   roster: GroupStats;
   school: GroupStats;
-  /** Roster students who share their details with this school right now (PR 6.3). */
+  /** Roster students who share their details with this school right now (PR 6.3). Empty with full access. */
   students: SharedStudent[];
+  /** Full access (P5): one page of the whole school or of "My caseload". Null without full access. */
+  studentList: StudentListPage | null;
 };
 
-export async function advisorDashboard(advisor: ApprovedAdvisor): Promise<AdvisorDashboard> {
+export type DashboardOptions = { page: number; caseload: boolean };
+
+export async function advisorDashboard(advisor: ApprovedAdvisor, options: DashboardOptions = { page: 1, caseload: false }): Promise<AdvisorDashboard> {
   const secret = emailHashSecret();
   const domains = await db
     .select({ domain: schoolDomains.domain })
@@ -203,13 +207,16 @@ export async function advisorDashboard(advisor: ApprovedAdvisor): Promise<Adviso
     rosterSize(advisor.school.id),
     loadStudentFacts({ domains: domains.map((row) => row.domain) }),
     secret ? optedInRosterIds(advisor.school.id, secret) : Promise.resolve([]),
-    advisorStudentList(advisor),
+    advisor.fullAccess ? Promise.resolve([]) : advisorStudentList(advisor),
   ]);
+  // Listing writes view-log rows, so it runs only after everything else loaded.
+  const studentList = advisor.fullAccess ? await schoolStudentPage(advisor, options) : null;
   return {
     rosterEnabled: secret !== null,
     rosterSize: size,
     roster: groupStats(await loadStudentFacts({ ids: rosterIds })),
     school: groupStats(schoolFacts),
     students,
+    studentList,
   };
 }

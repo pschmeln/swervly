@@ -40,8 +40,8 @@ const UC = "00000000-0000-4000-8000-0000000000c1";
 const OSU = "00000000-0000-4000-8000-0000000000c2";
 const STUDENT = "00000000-0000-4000-8000-0000000000a1";
 const EMAIL = "ann@mail.uc.edu";
-const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" } };
-const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" } };
+const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" }, fullAccess: false };
+const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" }, fullAccess: false };
 const student = { id: STUDENT, email: EMAIL, school: "mail.uc.edu" } as User;
 
 /**
@@ -88,7 +88,7 @@ const logWritten = () => captured.some((statement) => statement.sql.startsWith('
 
 describe("who an advisor can see", () => {
   it("a student with a grant, on the roster, is visible to their own school's advisor", async () => {
-    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toEqual({ email: EMAIL });
+    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toEqual({ email: EMAIL, scope: "limited" });
   });
 
   it("an advisor cannot see a student who didn't opt in: not found, no data read, no log row", async () => {

@@ -1,9 +1,7 @@
 import { Card } from "@/components/ui";
 import type { StudentAdvisorState } from "@/features/advisors/access";
-import { ADVISOR_FIELDS } from "@/features/advisors/consent";
+import { VIEW_LOG_LABELS } from "@/features/advisors/consent";
 import { ADVISOR_ACCESS_LINE } from "@/features/privacy/terms-copy";
-
-const FIELD_LABEL = new Map<string, string>(ADVISOR_FIELDS.map((field) => [field.id, field.label.split(":")[0]!]));
 
 export const NO_VIEWS = "No advisor has opened your details.";
 
@@ -39,7 +37,7 @@ export function AdvisorSharing({ state }: { state: StudentAdvisorState }) {
                   {entry.advisorName} · {entry.schoolName}
                 </p>
                 <p>{entry.viewedAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" })}</p>
-                <p className="text-neutral-700">Saw: {entry.fields.map((field) => FIELD_LABEL.get(field) ?? field).join(", ")}</p>
+                <p className="text-neutral-700">Saw: {entry.fields.map((field) => VIEW_LOG_LABELS.get(field) ?? field).join(", ")}</p>
               </li>
             ))}
           </ul>

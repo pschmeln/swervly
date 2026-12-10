@@ -78,6 +78,8 @@ describe("the advisor role check", () => {
       userId: advisor.id,
       displayName: "Pat Lee",
       school: { id: SCHOOL, name: "University of Cincinnati" },
+      // Not a founder email, so no full access (P5).
+      fullAccess: false,
     });
     captured.length = 0;
     await expect(requireApprovedAdvisor({ ...advisor, school: null } as User)).rejects.toMatchObject({ status: 404 });
