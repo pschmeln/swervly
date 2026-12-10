@@ -12,6 +12,9 @@ const ids = z.object({ userId: z.uuid(), scopeId: z.uuid().optional() });
  *   3. the input fits the feature's budget (AiInputTooLargeError, via checkInput),
  *   4. a cap slot is reserved (AiCapError).
  * Only then does the caller send the request.
+ *
+ * scopeId must be a plan id the route loaded with `where user_id = <session user id>`; this
+ * function checks only that it is a uuid, not who owns it.
  */
 export async function startCall(o: {
   feature: AiFeature;

@@ -442,6 +442,7 @@ export const advisorChatMessages = pgTable("advisor_chat_messages", {
 }, (t) => [
   check("advisor_chat_messages_role", sql`${t.role} in ('user', 'assistant', 'tool')`),
   index("advisor_chat_messages_thread_idx").on(t.advisorUserId, t.threadId, t.createdAt),
+  index("advisor_chat_messages_school_idx").on(t.schoolId),
 ]);
 
 /**
@@ -465,6 +466,7 @@ export const coopFeedback = pgTable("coop_feedback", {
   check("coop_feedback_body_len", sql`char_length(${t.body}) between 1 and 2000`),
   check("coop_feedback_status", sql`${t.status} in ('visible', 'hidden')`),
   index("coop_feedback_school_employer_idx").on(t.schoolId, t.employerId),
+  index("coop_feedback_author_idx").on(t.authorUserId),
 ]);
 
 export type AiUsage = typeof aiUsage.$inferSelect;

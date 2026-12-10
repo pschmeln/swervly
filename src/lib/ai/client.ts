@@ -1,3 +1,4 @@
+import "server-only";
 import { generateText, isStepCount, NoObjectGeneratedError, Output, streamText, type Tool } from "ai";
 import type { z } from "zod";
 import { reportFailure } from "@/lib/sentry";
@@ -62,7 +63,12 @@ function isTimeout(error: unknown): boolean {
 export async function aiObject<T>(o: {
   feature: AiFeature;
   userId: string;
-  /** The plan id, for per-project caps. Required for resume_bullets. */
+  /**
+   * The plan id, for per-project caps. Required for resume_bullets. It must be a plan id the
+   * route already loaded with `where user_id = <session user id>` (from apiUser()), never an id
+   * taken from the request or the model as is. The per-user backstop in CAPS limits the damage
+   * if a route gets this wrong, but it is not a replacement for the ownership check.
+   */
   scopeId?: string;
   schema: z.ZodType<T>;
   system: string;
@@ -108,14 +114,30 @@ export async function aiObject<T>(o: {
   }
 }
 
+/**
+ * Streams a chat answer. Routes must:
+ *   - pass `abortSignal: req.signal`, so a client that leaves aborts the request and the usage
+ *     row is settled (onAbort) instead of staying at model null;
+ *   - call `result.consumeStream()` without awaiting it (or pass `consumeSseStream:
+ *     consumeStream` to toUIMessageStreamResponse), so the stream runs to the end and onEnd
+ *     records the model and tokens even if nobody reads the response.
+ */
 export async function aiStream(o: {
   feature: AiFeature;
   userId: string;
+  /**
+   * The plan id, for per-project caps. Required for resume_bullets. It must be a plan id the
+   * route already loaded with `where user_id = <session user id>` (from apiUser()), never an id
+   * taken from the request or the model as is. The per-user backstop in CAPS limits the damage
+   * if a route gets this wrong, but it is not a replacement for the ownership check.
+   */
   scopeId?: string;
   system: string;
   messages: ChatMessage[];
   tools?: Record<string, Tool>;
   model?: ModelJob;
+  /** Pass the route's req.signal. Aborting it settles the usage row. */
+  abortSignal?: AbortSignal;
 }): Promise<AiStreamResult> {
   let messages: ChatMessage[] = [];
   const { apiKey, lease } = await startCall({
@@ -164,6 +186,7 @@ export async function aiStream(o: {
       maxOutputTokens: BUDGETS[o.feature].maxOutputTokens,
       maxRetries: MAX_RETRIES,
       timeout: { totalMs: STREAM_TIMEOUT_MS },
+      abortSignal: o.abortSignal,
       onChunk: ({ chunk }) => {
         if (ANSWER_CHUNKS.has(chunk.type)) answered = true;
       },

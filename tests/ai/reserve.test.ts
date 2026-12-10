@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeState as state, resetFakeState } from "./fake-usage-db";
 
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
+
 vi.mock("@/db", async () => {
   const fake = await import("./fake-usage-db");
   return fake.fakeDbModule(fake.fakeState);
@@ -112,6 +115,54 @@ describe("resume-bullets-by-scope", () => {
   });
 });
 
+describe("resume-bullets-backstop", () => {
+  const day = 24 * 3600 * 1000;
+  const plan = (n: number) => `55555555-5555-4555-8555-${String(n).padStart(12, "0")}`;
+
+  it("caps resume_bullets at 10 per user per 7 days across all plans", async () => {
+    // 10 calls spread over 4 plans (3 + 3 + 3 + 1), all within the week.
+    for (let n = 1; n <= 4; n++) seed(USER_A, "resume_bullets", n < 4 ? 3 : 1, { scopeId: plan(n), ageMs: n * day });
+    expect(state.rows).toHaveLength(10);
+    // A brand-new plan id has 0 of its 3, but the backstop is full.
+    const error = await reserveUsage(USER_A, "resume_bullets", plan(99)).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AiCapError);
+    // The oldest of the 10 was ~4 days ago, so a slot frees in ~3 days.
+    const oldest = Math.min(...state.rows.map((r) => r.created_at));
+    expect((error as AiCapError).retryAt?.toISOString()).toBe(new Date(oldest + 7 * day).toISOString());
+  });
+
+  it("doesn't count bullets older than 7 days toward the backstop", async () => {
+    for (let n = 1; n <= 4; n++) seed(USER_A, "resume_bullets", 3, { scopeId: plan(n), ageMs: 8 * day });
+    await expect(reserveUsage(USER_A, "resume_bullets", plan(99))).resolves.toBeTruthy();
+  });
+
+  it("still applies 3 per plan when the backstop has room, and says it never resets", async () => {
+    seed(USER_A, "resume_bullets", 3, { scopeId: plan(1) });
+    await expect(reserveUsage(USER_A, "resume_bullets", plan(1))).rejects.toMatchObject({ retryAt: null });
+  });
+
+  it("never counts another user's bullets", async () => {
+    for (let n = 1; n <= 4; n++) seed(USER_B, "resume_bullets", 3, { scopeId: plan(n) });
+    await expect(reserveUsage(USER_A, "resume_bullets", plan(99))).resolves.toBeTruthy();
+  });
+
+  it("holds under concurrency: two new plans at 9 of 10, only one gets the last slot", async () => {
+    for (let n = 1; n <= 3; n++) seed(USER_A, "resume_bullets", 3, { scopeId: plan(n) });
+    const results = await Promise.allSettled([
+      reserveUsage(USER_A, "resume_bullets", plan(50)),
+      reserveUsage(USER_A, "resume_bullets", plan(51)),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(state.rows.filter((r) => r.user_id === USER_A)).toHaveLength(10);
+  });
+
+  it("locks per user and feature, not per plan, so both limits are checked under one lock", () => {
+    const x = reservationStatements(USER_A, "resume_bullets", PLAN_X);
+    const y = reservationStatements(USER_A, "resume_bullets", PLAN_Y);
+    expect(x.lock.queryChunks).toEqual(y.lock.queryChunks);
+  });
+});
+
 describe("cap-retry-after", () => {
   it("says when the oldest counted call leaves the window", async () => {
     // Five calls in the last week; the oldest was 6 days ago, so a slot frees in 1 day.
@@ -138,6 +189,14 @@ describe("provider-error-refunds", () => {
     await expect(reserveUsage(USER_A, "project_replan", undefined)).rejects.toBeInstanceOf(AiCapError);
     await refundUsage(lease);
     await expect(reserveUsage(USER_A, "project_replan", undefined)).resolves.toBeTruthy();
+  });
+
+  it("never deletes a row whose model is set (the call was answered)", async () => {
+    const lease = await reserveUsage(USER_A, "project_chat", undefined);
+    state.rows[0].model = "anthropic/claude-haiku-5.5";
+    await refundUsage(lease);
+    expect(state.rows).toHaveLength(1);
+    expect(state.rows[0].model).toBe("anthropic/claude-haiku-5.5");
   });
 
   it("only refunds the caller's own unanswered row", async () => {

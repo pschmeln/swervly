@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
+
 /**
  * Account export covers migration 0015's tables for every user, advisor or not, and each query
  * reads only the caller's own rows.

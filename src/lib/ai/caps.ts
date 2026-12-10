@@ -13,6 +13,11 @@ export type Cap = {
   windowSeconds: number | null;
   /** Count by scope_id (the plan id) instead of across all of the user's calls. */
   perScope: boolean;
+  /**
+   * A second, per-user limit across all scopes, checked in the same locked batch. It stops a
+   * per-scope cap from being reset by passing a new scope id.
+   */
+  backstop?: { limit: number; windowSeconds: number };
 };
 
 /** D7. Per student, except advisor_chat which is per advisor. */
@@ -20,14 +25,20 @@ export const CAPS: Record<AiFeature, Cap> = {
   project_gen: { limit: 5, windowSeconds: WEEK_SECONDS, perScope: false },
   project_replan: { limit: 3, windowSeconds: WEEK_SECONDS, perScope: false },
   project_chat: { limit: 30, windowSeconds: DAY_SECONDS, perScope: false },
-  resume_bullets: { limit: 3, windowSeconds: null, perScope: true },
+  resume_bullets: { limit: 3, windowSeconds: null, perScope: true, backstop: { limit: 10, windowSeconds: WEEK_SECONDS } },
   advisor_chat: { limit: 50, windowSeconds: DAY_SECONDS, perScope: false },
 };
 
 export type Budget = {
-  /** Most tokens the model may write in one call. */
+  /**
+   * Most tokens the model may write per model step. A plain call is one step; an aiStream call
+   * with tools can take up to MAX_TOOL_STEPS steps, each with this limit.
+   */
   maxOutputTokens: number;
-  /** Most characters of student text plus history (prompt or messages) in one call. */
+  /**
+   * Most characters of student text plus history (prompt or messages) per call. Tool results added
+   * between steps are not counted here; tools must cap their own result size (P7/P8).
+   */
   maxInputChars: number;
 };
 

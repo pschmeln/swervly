@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeState, resetFakeState } from "./fake-usage-db";
 
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
+
 vi.mock("@/db", async () => {
   const fake = await import("./fake-usage-db");
   return fake.fakeDbModule(fake.fakeState);

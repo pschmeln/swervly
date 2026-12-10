@@ -63,6 +63,13 @@ describe("migration-0015-shape", () => {
     }
   });
 
+  it("indexes the columns the export and cascades filter on", () => {
+    expect(sql).toContain(`CREATE INDEX "coop_feedback_author_idx" ON "coop_feedback" USING btree ("author_user_id");`);
+    expect(sql).toContain(`CREATE INDEX "advisor_chat_messages_school_idx" ON "advisor_chat_messages" USING btree ("school_id");`);
+    expect(sql).toContain(`CREATE INDEX "ai_usage_user_feature_created_idx" ON "ai_usage" USING btree ("user_id","feature","created_at");`);
+    expect(sql.match(/CREATE INDEX/g)).toHaveLength(5);
+  });
+
   it("caps coop_feedback text at 2000 characters and allows only the listed values", () => {
     expect(sql).toContain(`char_length("coop_feedback"."body") between 1 and 2000`);
     expect(sql).toContain(`in ('workload', 'mentorship', 'safety', 'pay', 'culture', 'other')`);

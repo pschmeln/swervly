@@ -47,23 +47,57 @@ async function takeLock(key: string): Promise<() => void> {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-function matching(state: FakeState, sql: string, params: unknown[], from: number) {
-  // Filter params follow the order in capFilter: user, feature, [scope], [window seconds].
-  let i = from;
-  const userId = params[i++];
-  const feature = params[i++];
-  const perScope = /scope_id = \$\d+/.test(sql);
-  const scopeId = perScope ? params[i++] : undefined;
-  const windowed = sql.includes("make_interval");
-  const windowSeconds = windowed ? Number(params[i++]) : null;
-  const rows = state.rows.filter(
+/** Param value for a "$n" placeholder captured by a regex (1-based, as Postgres numbers them). */
+function param(params: unknown[], match: RegExpMatchArray | null): unknown {
+  return match ? params[Number(match[1]) - 1] : undefined;
+}
+
+/**
+ * The rows one count/retry subquery's WHERE selects. Each subquery carries its own "$n"
+ * placeholders, so a statement with two filters (cap and backstop) is read correctly.
+ */
+function rowsFor(state: FakeState, segment: string, params: unknown[]) {
+  const userId = param(params, segment.match(/user_id = \$(\d+)/));
+  const feature = param(params, segment.match(/feature = \$(\d+)/));
+  const scopeMatch = segment.match(/scope_id = \$(\d+)/);
+  const scopeId = param(params, scopeMatch);
+  const windowMatch = segment.match(/created_at > now\(\) - make_interval\(secs => \$(\d+)\)/);
+  const windowSeconds = windowMatch ? Number(param(params, windowMatch)) : null;
+  return state.rows.filter(
     (row) =>
       row.user_id === userId &&
       row.feature === feature &&
-      (!perScope || row.scope_id === scopeId) &&
+      (!scopeMatch || row.scope_id === scopeId) &&
       (windowSeconds === null || row.created_at > state.now - windowSeconds * 1000),
   );
-  return { rows, next: i, windowSeconds };
+}
+
+/** The "(select ...)" subqueries of a statement, outermost only. */
+function subqueries(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (text.startsWith("(select ", i)) {
+      if (depth === 0) start = i;
+      depth++;
+      i += "(select".length - 1;
+    } else if (text[i] === "(" ) {
+      if (depth > 0) depth++;
+    } else if (text[i] === ")" && depth > 0) {
+      depth--;
+      if (depth === 0) out.push(text.slice(start, i + 1));
+    }
+  }
+  return out;
+}
+
+function retryFrom(state: FakeState, segment: string, params: unknown[]): string | null {
+  const windowSeconds = Number(param(params, segment.match(/created_at \+ make_interval\(secs => \$(\d+)\)/)));
+  const offset = Number(param(params, segment.match(/offset \$(\d+)/)));
+  const sorted = rowsFor(state, segment, params).sort((x, y) => y.created_at - x.created_at);
+  const row = sorted[offset];
+  return row ? new Date(row.created_at + windowSeconds * 1000).toISOString() : null;
 }
 
 export async function runStatement(state: FakeState, sql: string, params: unknown[]): Promise<unknown[]> {
@@ -80,22 +114,35 @@ export async function runStatement(state: FakeState, sql: string, params: unknow
   }
   if (text.startsWith("insert into ai_usage")) {
     const [userId, feature, scopeId] = params as [string, string, string | null];
-    const { rows, next } = matching(state, text.slice(text.indexOf("where")), params, 3);
-    const limit = Number(params[next]);
-    const count = rows.length;
+    // Each "(select count(*) ...) < $n" must hold: the cap, and the backstop if there is one.
+    const checks = subqueries(text).map((segment) => {
+      const after = text.slice(text.indexOf(segment) + segment.length);
+      const limit = Number(param(params, after.match(/^ < \$(\d+)/)));
+      return { count: rowsFor(state, segment, params).length, limit };
+    });
     await tick(); // another batch may run here; only the advisory lock keeps it out
-    if (count >= limit) return [];
+    if (checks.length === 0 || checks.some((c) => c.count >= c.limit)) return [];
     const id = `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}`;
     state.rows.push({ id, user_id: userId, feature, scope_id: scopeId, model: null, tokens_in: null, tokens_out: null, created_at: state.now });
     return [{ id }];
   }
-  if (text.startsWith("select created_at + make_interval")) {
-    const windowSeconds = Number(params[0]);
-    const { rows, next } = matching(state, text, params, 1);
-    const offset = Number(params[next]);
-    const sorted = [...rows].sort((a, b) => b.created_at - a.created_at);
-    const row = sorted[offset];
-    return row ? [{ retry_at: new Date(row.created_at + windowSeconds * 1000).toISOString() }] : [];
+  if (text.startsWith("select (select count(*)::int")) {
+    // The state row: main_count, main_retry_at, backstop_count, backstop_retry_at.
+    const parts = subqueries(text);
+    const counts = parts.filter((p) => p.startsWith("(select count(*)"));
+    const retries = parts.filter((p) => p.startsWith("(select created_at + make_interval"));
+    const hasBackstop = counts.length === 2;
+    const mainWindowed = text.includes("as main_retry_at") && !/null::timestamptz as main_retry_at/.test(text);
+    const mainRetry = mainWindowed ? retries[0] : undefined;
+    const backstopRetry = hasBackstop ? retries[mainWindowed ? 1 : 0] : undefined;
+    return [
+      {
+        main_count: rowsFor(state, counts[0], params).length,
+        main_retry_at: mainRetry ? retryFrom(state, mainRetry, params) : null,
+        backstop_count: hasBackstop ? rowsFor(state, counts[1], params).length : 0,
+        backstop_retry_at: backstopRetry ? retryFrom(state, backstopRetry, params) : null,
+      },
+    ];
   }
   if (text.startsWith('update "ai_usage"')) {
     const [model, tokensIn, tokensOut, id, userId] = params as [string, number | null, number | null, string, string];
@@ -106,7 +153,8 @@ export async function runStatement(state: FakeState, sql: string, params: unknow
   }
   if (text.startsWith('delete from "ai_usage"')) {
     const [id, userId] = params as [string, string];
-    state.rows = state.rows.filter((row) => !(row.id === id && row.user_id === userId && row.model === null));
+    const onlyUnanswered = /"model" is null/.test(text); // follow the SQL, so dropping the guard shows up
+    state.rows = state.rows.filter((row) => !(row.id === id && row.user_id === userId && (!onlyUnanswered || row.model === null)));
     return [];
   }
   return [];

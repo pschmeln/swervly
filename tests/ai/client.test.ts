@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { fakeState, resetFakeState } from "./fake-usage-db";
 
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
+
 /**
  * aiObject and aiStream against a fake OpenRouter (global fetch) and the fake ai_usage database.
  * No test reaches the network: any request this file doesn't answer fails the test.
@@ -280,6 +283,86 @@ describe("stream-interrupted-keeps-usage", () => {
     await vi.waitFor(() => expect(fakeState.rows[0]?.model).toBe("unknown"));
     expect(fakeState.rows).toHaveLength(1);
     expect(mocks.reports.map((r) => r[0])).toContain("ai_stream_interrupted");
+  });
+});
+
+describe("stream-aborted-settles-usage", () => {
+  /** Sends one content chunk, then holds the connection open until the request is aborted. */
+  function firstChunkThenHold(body: Record<string, unknown>, init: RequestInit): Response {
+    const encoder = new TextEncoder();
+    const first = { id: "gen-4", model: String(body.model), choices: [{ index: 0, delta: { role: "assistant", content: "Partial" }, finish_reason: null }] };
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(first)}\n\n`));
+        init.signal?.addEventListener("abort", () => controller.error(init.signal?.reason ?? new DOMException("aborted", "AbortError")));
+      },
+    });
+    return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+  }
+
+  it("client leaves after the first chunk (reader cancelled, req.signal aborted): row keeps a model, never null", async () => {
+    respond = firstChunkThenHold;
+    const request = new AbortController(); // stands in for req.signal
+    const result = await streamCall({ abortSignal: request.signal });
+    const reader = result.textStream.getReader();
+    expect((await reader.read()).value).toBe("Partial");
+    await reader.cancel();
+    request.abort();
+    await vi.waitFor(() => expect(fakeState.rows[0]?.model).not.toBeNull());
+    expect(fakeState.rows).toHaveLength(1);
+    expect(fakeState.rows[0].model).toBe("unknown");
+    expect(mocks.reports.map((r) => r[0])).toContain("ai_stream_interrupted");
+  });
+
+  it("same, with the route's consumeStream() running unawaited, as the doc asks", async () => {
+    respond = firstChunkThenHold;
+    const request = new AbortController();
+    const result = await streamCall({ abortSignal: request.signal });
+    void result.consumeStream({ onError: () => {} });
+    const reader = result.textStream.getReader();
+    await reader.read();
+    await reader.cancel();
+    request.abort();
+    await vi.waitFor(() => expect(fakeState.rows[0]?.model).toBe("unknown"));
+  });
+
+  it("client leaves before any answer: the slot is refunded", async () => {
+    respond = (_body, init) => hang(init);
+    const request = new AbortController();
+    const result = await streamCall({ abortSignal: request.signal });
+    void result.consumeStream({ onError: () => {} });
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    request.abort();
+    await vi.waitFor(() => expect(fakeState.rows).toHaveLength(0));
+    expect(fakeState.statements.some((st) => st.sql.startsWith('delete from "ai_usage"'))).toBe(true);
+  });
+
+  it("passes the signal through to the request", async () => {
+    respond = (body) => sseResponse(String(body.model), ["ok"]);
+    const request = new AbortController();
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    await (await streamCall({ abortSignal: request.signal })).consumeStream();
+    const signal = fetchSpy.mock.calls[0][1]?.signal as AbortSignal;
+    request.abort();
+    expect(signal.aborted).toBe(true);
+  });
+});
+
+describe("bad-ids-refused-before-reservation", () => {
+  it.each([
+    ["userId", { userId: "not-a-uuid" }],
+    ["scopeId", { feature: "resume_bullets" as const, scopeId: "x" }],
+  ])("aiObject with a bad %s throws with zero requests and zero rows", async (_label, overrides) => {
+    await expect(objectCall(overrides)).rejects.toThrow();
+    expect(requests).toHaveLength(0);
+    expect(fakeState.rows).toHaveLength(0);
+    expect(fakeState.statements).toHaveLength(0);
+  });
+
+  it("aiStream with a bad userId throws with zero requests and zero rows", async () => {
+    await expect(streamCall({ userId: "not-a-uuid" })).rejects.toThrow();
+    expect(requests).toHaveLength(0);
+    expect(fakeState.statements).toHaveLength(0);
   });
 });
 

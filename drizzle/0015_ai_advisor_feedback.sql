@@ -73,3 +73,7 @@ CREATE INDEX "ai_usage_user_feature_created_idx" ON "ai_usage" USING btree ("use
 CREATE INDEX "advisor_chat_messages_thread_idx" ON "advisor_chat_messages" USING btree ("advisor_user_id","thread_id","created_at");
 --> statement-breakpoint
 CREATE INDEX "coop_feedback_school_employer_idx" ON "coop_feedback" USING btree ("school_id","employer_id");
+--> statement-breakpoint
+CREATE INDEX "coop_feedback_author_idx" ON "coop_feedback" USING btree ("author_user_id");
+--> statement-breakpoint
+CREATE INDEX "advisor_chat_messages_school_idx" ON "advisor_chat_messages" USING btree ("school_id");
