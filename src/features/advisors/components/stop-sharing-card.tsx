@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, ErrorNote } from "@/components/ui";
 import { sendCommunity } from "@/features/community/components/api";
@@ -11,7 +10,6 @@ export const STOP_SHARING_LINE =
 
 /** Agree screen (P3, M6): shown only while the student has a live grant from the old opt-in. */
 export function StopSharingCard() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +21,8 @@ export function StopSharingCard() {
     const result = await sendCommunity(ROUTES.advisorStopSharing, "POST", { stop: true });
     setPending(false);
     if (!result.ok) return setError(result.error.message);
+    // No refresh: the page would drop this card (no live grant) and the confirmation with it.
     setStopped(true);
-    router.refresh();
   }
 
   return (
