@@ -162,6 +162,16 @@ describe("hiding an item", () => {
     expect(updates()[0].params).toContain(UC);
   });
 
+  it("hiding one of 3 students' items sends the group back to 'waiting'", async () => {
+    expect((await advisorCoopFeedback(ucAdvisor, NOW)).groups).toHaveLength(1);
+    await hideCoopFeedback(ucAdvisor, stored[1].id, NOW);
+    const view = await advisorCoopFeedback(ucAdvisor, NOW);
+    expect(view.groups).toEqual([]);
+    expect(view.waitingEmployers).toBe(1);
+    // The other two items can no longer be hidden either: they aren't visible.
+    await expect(hideCoopFeedback(ucAdvisor, stored[0].id, NOW)).rejects.toMatchObject({ status: 404 });
+  });
+
   it("another school's item is not found, and nothing is written", async () => {
     await expect(hideCoopFeedback(osuAdvisor, stored[0].id, NOW)).rejects.toMatchObject({ status: 404 });
     expect(updates()).toHaveLength(0);

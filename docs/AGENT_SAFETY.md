@@ -170,6 +170,7 @@ A change to any of these is always yellow, even if it's small. `scripts/prefligh
 | `src/lib/invites.ts` | Who can join | Test refused and accepted cases |
 | `src/lib/sentry*`, `src/sentry.*`, `src/instrumentation*`, `src/lib/analytics.ts` | What leaves the app | No email, free text, pay or request bodies in events |
 | `src/lib/ai/**` | What leaves the app for AI providers, and AI spend | Caps enforced and tested; no secrets in prompts; output validated with zod |
+| `src/features/coop-feedback/**` | Anonymous co-op feedback: the anonymity rules (3-student threshold, weekly batches, month-only dates, no author in advisor output) | Changes need a founder's yes; the tests in `tests/coop-feedback/` still pass unweakened, including the access guard |
 | `src/content/**` | Quiz items, seeds and copy that data depends on | Changing quiz items splits the dataset. Never edit an item after real answers exist; add a new version |
 | `package.json`, `package-lock.json` | Dependencies | Human installs; lockfile only changes with `package.json` |
 | `next.config.*`, `tsconfig.json`, `eslint.config.*`, `vitest.config.*`, `.github/**` | Build, checks and CI | Never weaken a check to make a change pass |

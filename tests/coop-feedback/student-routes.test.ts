@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, PATCH } from "@/app/api/coop-feedback/[id]/route";
 import { POST } from "@/app/api/coop-feedback/route";
 import type { User } from "@/db/schema";
+import { buildAdvisorFeedback, type AdvisorFeedbackRow } from "@/features/coop-feedback/release";
 import { listOwnCoopFeedback } from "@/features/coop-feedback/server";
 import { PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 import { eq } from "drizzle-orm";
@@ -40,6 +41,7 @@ const ids = {
   userA: "11111111-1111-4111-8111-111111111111",
   userB: "22222222-2222-4222-8222-222222222222",
   userX: "33333333-3333-4333-8333-333333333333",
+  userC: "33333333-3333-4333-8333-33333333333c",
   school: "44444444-4444-4444-8444-444444444444",
   otherSchool: "44444444-4444-4444-8444-444444444445",
   employer: "55555555-5555-4555-8555-555555555555",
@@ -106,6 +108,7 @@ function seed() {
     userRow(ids.userA, "user_a", "a.student@mail.uc.edu", "mail.uc.edu"),
     userRow(ids.userB, "user_b", "b.student@mail.uc.edu", "mail.uc.edu"),
     userRow(ids.userX, "user_x", "x.student@nowhere.edu", "nowhere.edu"),
+    userRow(ids.userC, "user_c", "c.student@mail.uc.edu", "mail.uc.edu"),
   ]);
   seedMemory("schools", [
     { id: ids.school, name: "University of Cincinnati", createdAt },
@@ -262,3 +265,89 @@ describe("a student's own items", () => {
 async function hideAsAdvisor(id: string) {
   await memoryDb.update(coopFeedback).set({ status: "hidden" }).where(eq(coopFeedback.id, id));
 }
+
+/** Anonymous items sent 30 days ago: always before the latest weekly release. */
+function seedSent(authors: string[]): string[] {
+  const sentAt = new Date(Date.now() - 30 * 86_400_000);
+  const rows = authors.map((author, index) => ({
+    id: `99999999-9999-4999-8999-99999999999${index}`,
+    schoolId: ids.school,
+    authorUserId: author,
+    employerId: ids.employer,
+    employerName: "Medtronic",
+    category: "workload",
+    body: `Released text ${index}`,
+    showName: false,
+    status: "visible",
+    createdAt: sentAt,
+    updatedAt: sentAt,
+  }));
+  seedMemory("coop_feedback", rows);
+  return rows.map((row) => row.id);
+}
+
+/** What the advisor page would show for the memory rows, by the same rules. */
+function advisorBodies(): string[] {
+  const rows: AdvisorFeedbackRow[] = memoryRows("coop_feedback")
+    .filter((row) => row.status === "visible")
+    .map((row) => ({
+      id: row.id as string,
+      employerId: row.employerId as string | null,
+      employerListName: "Medtronic",
+      employerName: row.employerName as string,
+      category: row.category as string,
+      body: row.body as string,
+      showName: row.showName as boolean,
+      createdAt: row.createdAt as Date,
+      authorKey: row.authorUserId as string,
+      email: null,
+    }));
+  return buildAdvisorFeedback(rows, new Date()).groups.flatMap((group) => group.items.map((item) => item.body));
+}
+
+describe("released anonymous items are locked", () => {
+  it("editing a released anonymous item's text returns 409 and the advisor still sees the released text", async () => {
+    const [mine] = seedSent([ids.userA, ids.userB, ids.userC]);
+    expect(advisorBodies()).toContain("Released text 0");
+    signIn("user_a");
+    const response = await patch(mine, { category: "workload", body: "Rewritten", showName: false });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: { code: string; message: string } }).error).toEqual({
+      code: "already_released",
+      message: "Already sent to advisors: delete it and send a new one to change it.",
+    });
+    expect(memoryRows("coop_feedback").find((row) => row.id === mine)).toMatchObject({ body: "Released text 0", category: "workload" });
+    expect(advisorBodies()).toContain("Released text 0");
+    expect(advisorBodies()).not.toContain("Rewritten");
+  });
+
+  it("changing only the category of a released item is refused too", async () => {
+    const [mine] = seedSent([ids.userA, ids.userB, ids.userC]);
+    signIn("user_a");
+    expect((await patch(mine, { category: "pay", body: "Released text 0", showName: false })).status).toBe(409);
+  });
+
+  it("the student can still tick 'show my name' on a released item, or delete it", async () => {
+    const [mine] = seedSent([ids.userA, ids.userB, ids.userC]);
+    signIn("user_a");
+    expect((await patch(mine, { category: "workload", body: "Released text 0", showName: true })).status).toBe(200);
+    expect(memoryRows("coop_feedback").find((row) => row.id === mine)).toMatchObject({ showName: true, body: "Released text 0" });
+    expect((await remove(mine)).status).toBe(200);
+  });
+
+  it("before release (only 2 students), edits work as before", async () => {
+    const [mine] = seedSent([ids.userA, ids.userB]);
+    signIn("user_a");
+    expect((await patch(mine, { category: "pay", body: "Rewritten", showName: false })).status).toBe(200);
+    expect(memoryRows("coop_feedback").find((row) => row.id === mine)).toMatchObject({ body: "Rewritten", category: "pay" });
+  });
+
+  it("the student's list marks released anonymous items as locked, and only those", async () => {
+    const [mine] = seedSent([ids.userA, ids.userB, ids.userC]);
+    const fresh = await sendAsA();
+    const list = await listOwnCoopFeedback(ids.userA);
+    expect(list.find((item) => item.id === mine)?.locked).toBe(true);
+    expect(list.find((item) => item.id === fresh)?.locked).toBe(false);
+    expect(JSON.stringify(list)).not.toContain(ids.userB);
+  });
+});

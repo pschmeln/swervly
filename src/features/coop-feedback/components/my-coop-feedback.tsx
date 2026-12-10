@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Card, Checkbox, ErrorNote, Field, Select, Textarea } from "@/components/ui";
 import { readApiJson } from "@/features/review/components/api-client";
 import { ROUTES } from "@/lib/constants";
-import { CATEGORY_LABELS, HIDDEN_BY_ADVISOR, SHOW_NAME_LABEL, SHOW_NAME_OFF_NOTE } from "../copy";
+import { ALREADY_RELEASED, CATEGORY_LABELS, HIDDEN_BY_ADVISOR, SHOW_NAME_LABEL, SHOW_NAME_OFF_NOTE } from "../copy";
 import { MAX_BODY, type CoopFeedbackCategory } from "../schemas";
 import { CATEGORY_OPTIONS } from "./coop-feedback-form";
 
@@ -17,6 +17,8 @@ export type OwnFeedbackListItem = {
   body: string;
   showName: boolean;
   hidden: boolean;
+  /** Anonymous and already visible to advisors: only "show my name" and delete are offered. */
+  locked: boolean;
   sentLabel: string;
 };
 
@@ -65,8 +67,14 @@ function FeedbackItem({ item }: { item: OwnFeedbackListItem }) {
             {CATEGORY_LABELS[item.category]} · {item.sentLabel} · {item.showName ? "With your school email" : "Anonymous"}
           </p>
           {item.hidden ? <p className="mt-1 text-sm font-medium text-amber-800">{HIDDEN_BY_ADVISOR}</p> : null}
+          {item.locked ? <p className="mt-1 text-sm text-neutral-700">{ALREADY_RELEASED}</p> : null}
         </div>
-        {editing ? (
+        {editing && item.locked ? (
+          <div className="flex flex-col gap-3">
+            <p className="whitespace-pre-wrap break-words text-neutral-800">{item.body}</p>
+            <Checkbox id={`show-name-${item.id}`} label={SHOW_NAME_LABEL} checked={showName} onChange={(event) => setShowName(event.target.checked)} />
+          </div>
+        ) : editing ? (
           <div className="flex flex-col gap-3">
             <Field label="Category" htmlFor={`category-${item.id}`}>
               <Select id={`category-${item.id}`} value={category} onChange={setCategory} options={CATEGORY_OPTIONS} />

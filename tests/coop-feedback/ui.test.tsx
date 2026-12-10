@@ -47,8 +47,8 @@ describe("the student's own list", () => {
     const html = renderToStaticMarkup(
       <MyCoopFeedback
         items={[
-          { id: "a", employerName: "Medtronic", category: "safety", body: "Hidden one", showName: false, hidden: true, sentLabel: "Sent December 2026" },
-          { id: "b", employerName: "GE", category: "pay", body: "Visible one", showName: true, hidden: false, sentLabel: "Sent November 2026" },
+          { id: "a", employerName: "Medtronic", category: "safety", body: "Hidden one", showName: false, hidden: true, locked: false, sentLabel: "Sent December 2026" },
+          { id: "b", employerName: "GE", category: "pay", body: "Visible one", showName: true, hidden: false, locked: false, sentLabel: "Sent November 2026" },
         ]}
       />,
     );
@@ -59,6 +59,15 @@ describe("the student's own list", () => {
   });
 });
 
+describe("a released anonymous item in the student's list", () => {
+  it("says it was already sent and how to change it", () => {
+    const html = renderToStaticMarkup(
+      <MyCoopFeedback items={[{ id: "r", employerName: "Medtronic", category: "workload", body: "Sent", showName: false, hidden: false, locked: true, sentLabel: "Sent October 2026" }]} />,
+    );
+    expect(html).toContain("Already sent to advisors: delete it and send a new one to change it.");
+  });
+});
+
 describe("the advisor page", () => {
   it("shows the waiting line without names or per-employer counts, and 'Anonymous' for unsigned items", () => {
     const html = renderToStaticMarkup(
@@ -66,7 +75,8 @@ describe("the advisor page", () => {
         view={{ waitingEmployers: 2, groups: [{ employerName: "Medtronic", items: [{ id: "x", category: "workload", body: "Long hours", when: "last_12_months" }] }] }}
       />,
     );
-    expect(html).toContain("Feedback for 2 employers are waiting for more responses.");
+    expect(html).toContain("Feedback for 2 employers is waiting for more responses.");
+    expect(renderToStaticMarkup(<AdvisorFeedbackPage view={{ waitingEmployers: 1, groups: [] }} />)).toContain("Feedback for 1 employer is waiting for more responses.");
     expect(html).toContain("Last 12 months");
     expect(html).toContain("Anonymous");
   });

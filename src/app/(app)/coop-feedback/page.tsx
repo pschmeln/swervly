@@ -31,6 +31,7 @@ export default async function CoopFeedbackPage({ searchParams }: { searchParams:
     body: item.body,
     showName: item.showName,
     hidden: item.hidden,
+    locked: item.locked,
     sentLabel: `Sent ${MONTH.format(item.createdAt)}`,
   }));
 

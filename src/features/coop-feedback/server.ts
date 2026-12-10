@@ -5,8 +5,9 @@ import { coopFeedback, employers, rotations, type User } from "@/db/schema";
 import { schoolForUser } from "@/features/advisors/access";
 import { normalizeEmployerName } from "@/features/review/normalize";
 import { ApiError } from "@/lib/api";
-import { NO_SCHOOL_MESSAGE } from "./copy";
+import { ALREADY_RELEASED, NO_SCHOOL_MESSAGE } from "./copy";
 import { takeFeedbackSlot } from "./rate";
+import { releasedAnonymousIds, type AdvisorFeedbackRow } from "./release";
 import type { CoopFeedbackCategory, CoopFeedbackEdit, CoopFeedbackInput } from "./schemas";
 
 /**
@@ -24,6 +25,8 @@ export type OwnFeedbackItem = {
   body: string;
   showName: boolean;
   hidden: boolean;
+  /** Anonymous and already visible to advisors: text and category can't change. */
+  locked: boolean;
   createdAt: Date;
 };
 
@@ -69,11 +72,44 @@ export async function createCoopFeedback(user: User, input: CoopFeedbackInput, n
   return { id };
 }
 
-/** The signed-in student's own items, newest first, including ones an advisor hid. */
-export async function listOwnCoopFeedback(userId: string): Promise<OwnFeedbackItem[]> {
+/**
+ * Ids of the anonymous items advisors can see right now at one school, by the same rules as the
+ * advisor page. Other students' author ids are used only to count students and never leave this
+ * function: it returns item ids, nothing else.
+ */
+async function releasedIdsAt(schoolId: string, now: Date): Promise<Set<string>> {
   const rows = await db
     .select({
       id: coopFeedback.id,
+      employerId: coopFeedback.employerId,
+      employerName: coopFeedback.employerName,
+      showName: coopFeedback.showName,
+      createdAt: coopFeedback.createdAt,
+      authorUserId: coopFeedback.authorUserId,
+    })
+    .from(coopFeedback)
+    .where(and(eq(coopFeedback.schoolId, schoolId), eq(coopFeedback.status, "visible")));
+  const forRelease: AdvisorFeedbackRow[] = rows.map((row) => ({
+    id: row.id,
+    employerId: row.employerId,
+    employerListName: null,
+    employerName: row.employerName,
+    category: "other",
+    body: "",
+    showName: row.showName,
+    createdAt: row.createdAt,
+    authorKey: row.authorUserId,
+    email: null,
+  }));
+  return releasedAnonymousIds(forRelease, now);
+}
+
+/** The signed-in student's own items, newest first, including ones an advisor hid. */
+export async function listOwnCoopFeedback(userId: string, now = new Date()): Promise<OwnFeedbackItem[]> {
+  const rows = await db
+    .select({
+      id: coopFeedback.id,
+      schoolId: coopFeedback.schoolId,
       employerName: coopFeedback.employerName,
       category: coopFeedback.category,
       body: coopFeedback.body,
@@ -83,6 +119,10 @@ export async function listOwnCoopFeedback(userId: string): Promise<OwnFeedbackIt
     })
     .from(coopFeedback)
     .where(eq(coopFeedback.authorUserId, userId));
+  const released = new Set<string>();
+  for (const schoolId of new Set(rows.filter((row) => !row.showName && row.status === "visible").map((row) => row.schoolId))) {
+    for (const id of await releasedIdsAt(schoolId, now)) released.add(id);
+  }
   return rows
     .map((row) => ({
       id: row.id,
@@ -91,6 +131,7 @@ export async function listOwnCoopFeedback(userId: string): Promise<OwnFeedbackIt
       body: row.body,
       showName: row.showName,
       hidden: row.status === "hidden",
+      locked: released.has(row.id),
       createdAt: row.createdAt,
     }))
     .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
@@ -100,14 +141,27 @@ function ownItem(userId: string, id: string) {
   return and(eq(coopFeedback.id, id), eq(coopFeedback.authorUserId, userId));
 }
 
-async function requireOwnItem(userId: string, id: string): Promise<void> {
-  const [row] = await db.select({ id: coopFeedback.id }).from(coopFeedback).where(ownItem(userId, id)).limit(1);
+async function requireOwnItem(userId: string, id: string) {
+  const [row] = await db
+    .select({ id: coopFeedback.id, schoolId: coopFeedback.schoolId, category: coopFeedback.category, body: coopFeedback.body, showName: coopFeedback.showName, status: coopFeedback.status })
+    .from(coopFeedback)
+    .where(ownItem(userId, id))
+    .limit(1);
   if (!row) throw NOT_FOUND();
+  return row;
 }
 
-/** Edits the category, text and "show my name". An advisor's hide stays. */
-export async function updateOwnCoopFeedback(userId: string, id: string, input: CoopFeedbackEdit): Promise<{ id: string }> {
-  await requireOwnItem(userId, id);
+/**
+ * Edits the category, text and "show my name". An advisor's hide stays. Once an anonymous item is
+ * visible to advisors, its text and category are locked (409): a changed text could be matched to
+ * whoever edited, and advisors keep seeing what was released. Ticking "show my name" still works.
+ */
+export async function updateOwnCoopFeedback(userId: string, id: string, input: CoopFeedbackEdit, now = new Date()): Promise<{ id: string }> {
+  const row = await requireOwnItem(userId, id);
+  const changesText = input.category !== row.category || input.body !== row.body;
+  if (changesText && !row.showName && row.status === "visible" && (await releasedIdsAt(row.schoolId, now)).has(id)) {
+    throw new ApiError(409, "already_released", ALREADY_RELEASED);
+  }
   await db
     .update(coopFeedback)
     .set({ category: input.category, body: input.body, showName: input.showName, updatedAt: new Date() })

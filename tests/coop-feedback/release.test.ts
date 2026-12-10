@@ -78,6 +78,19 @@ describe("the 3-student threshold", () => {
     expect(shownIds(rows.slice(0, 2), NOW)).toEqual([]);
   });
 
+  it("a visible group goes back to 'waiting' when deletes or hides leave fewer than 3 students", () => {
+    const rows = ["a", "b", "c", "c"].map((author) => row(author, daysBefore(MONDAY, 10)));
+    const shown = buildAdvisorFeedback(rows, NOW);
+    expect(shown.groups[0].items).toHaveLength(4);
+    expect(shown.waitingEmployers).toBe(0);
+    // Student c deletes one of two items: still 3 students, still shown.
+    expect(buildAdvisorFeedback(rows.slice(0, 3), NOW).groups[0].items).toHaveLength(3);
+    // Student a's item is deleted or hidden: 2 students left, so nothing shows and it waits again.
+    const after = buildAdvisorFeedback(rows.slice(1), NOW);
+    expect(after.groups).toEqual([]);
+    expect(after.waitingEmployers).toBe(1);
+  });
+
   it("'other' employers with no id group by their cleaned-up name", () => {
     const rows = [
       row("a", daysBefore(MONDAY, 3), { employerId: null, employerListName: null, employerName: "Tiny Robotics LLC" }),

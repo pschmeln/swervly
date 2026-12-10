@@ -31,6 +31,9 @@ export const SHOW_NAME_OFF_NOTE = "Advisors may already have seen your email.";
 
 export const HIDDEN_BY_ADVISOR = "Hidden by an advisor";
 
+/** An anonymous item advisors can already see: its text and category are locked. */
+export const ALREADY_RELEASED = "Already sent to advisors: delete it and send a new one to change it.";
+
 export const NO_SCHOOL_MESSAGE = "Your school isn't set up on Swervly yet, so there's no advisor to send feedback to.";
 
 export const CATEGORY_LABELS = {
@@ -46,5 +49,5 @@ export const ADVISOR_FEEDBACK_INTRO =
   "What students said about their co-ops. Anonymous feedback appears in weekly batches, only for employers at least three students have sent feedback about, and never says who wrote it. Dates show only as \"Last 12 months\" or \"Older\". Feedback a student chose to sign shows their school email.";
 
 export function waitingLine(count: number): string {
-  return `Feedback for ${count} ${count === 1 ? "employer is" : "employers are"} waiting for more responses.`;
+  return `Feedback for ${count} ${count === 1 ? "employer" : "employers"} is waiting for more responses.`;
 }

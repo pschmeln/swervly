@@ -153,6 +153,23 @@ export function buildAdvisorFeedback(rows: readonly AdvisorFeedbackRow[], now: D
   return { groups, waitingEmployers };
 }
 
+/**
+ * The anonymous items advisors can see right now, out of one school's visible rows. The student
+ * side uses it to lock released items: their text and category can't change after advisors saw it.
+ */
+export function releasedAnonymousIds(rows: readonly AdvisorFeedbackRow[], now: Date): Set<string> {
+  const byEmployer = new Map<string, AdvisorFeedbackRow[]>();
+  for (const row of rows) {
+    const key = groupKey(row);
+    const list = byEmployer.get(key);
+    if (list) list.push(row);
+    else byEmployer.set(key, [row]);
+  }
+  const ids = new Set<string>();
+  for (const list of byEmployer.values()) for (const row of releasedAnonymous(list, now)) ids.add(row.id);
+  return ids;
+}
+
 /** True when the advisor can see this item right now (the hide check). */
 export function isVisibleToAdvisor(view: AdvisorFeedbackView, id: string): boolean {
   return view.groups.some((group) => group.items.some((item) => item.id === id));
