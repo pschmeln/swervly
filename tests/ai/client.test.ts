@@ -337,6 +337,50 @@ describe("stream-aborted-settles-usage", () => {
     expect(fakeState.statements.some((st) => st.sql.startsWith('delete from "ai_usage"'))).toBe(true);
   });
 
+  it("a route that never reads the result: the row still ends with the model and tokens", async () => {
+    respond = (body) => sseResponse(String(body.model), ["Never ", "read"]);
+    await streamCall();
+    await vi.waitFor(() => expect(fakeState.rows[0]?.model).toBe(MODELS.chat.primary));
+    expect(fakeState.rows[0]).toMatchObject({ tokens_in: 80, tokens_out: 12 });
+  });
+
+  it("reader cancelled after one chunk with no abortSignal: the row is not left at model null", async () => {
+    // The provider keeps answering after the client leaves; nothing aborts the request.
+    respond = (body) => {
+      const encoder = new TextEncoder();
+      const chunk = (c: unknown) => encoder.encode(`data: ${JSON.stringify(c)}\n\n`);
+      const model = String(body.model);
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(chunk({ id: "gen-5", model, choices: [{ index: 0, delta: { role: "assistant", content: "Partial" }, finish_reason: null }] }));
+          setTimeout(() => {
+            controller.enqueue(chunk({ id: "gen-5", model, choices: [{ index: 0, delta: { content: " rest" }, finish_reason: null }] }));
+            controller.enqueue(chunk({ id: "gen-5", model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 80, completion_tokens: 12, total_tokens: 92 } }));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          }, 50);
+        },
+      });
+      return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+    };
+    const result = await streamCall();
+    const reader = result.textStream.getReader();
+    expect((await reader.read()).value).toBe("Partial");
+    await reader.cancel();
+    await vi.waitFor(() => expect(fakeState.rows[0]?.model).toBe(MODELS.chat.primary));
+    expect(fakeState.rows).toHaveLength(1);
+    expect(fakeState.rows[0]).toMatchObject({ tokens_in: 80, tokens_out: 12 });
+  });
+
+  it("the route still gets the whole answer while aiStream consumes its own copy", async () => {
+    respond = (body) => sseResponse(String(body.model), ["Hello ", "there"]);
+    const result = await streamCall();
+    let text = "";
+    for await (const part of result.textStream) text += part;
+    expect(text).toBe("Hello there");
+    await vi.waitFor(() => expect(fakeState.rows[0]?.model).toBe(MODELS.chat.primary));
+  });
+
   it("passes the signal through to the request", async () => {
     respond = (body) => sseResponse(String(body.model), ["ok"]);
     const request = new AbortController();

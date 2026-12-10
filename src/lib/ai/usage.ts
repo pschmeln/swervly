@@ -14,8 +14,9 @@ export { reservationStatements };
  * Cap reservations (D7, decision B). Neon HTTP has no interactive transactions, so a "count, then
  * call" check would let two requests at once both pass. Instead one db.batch (one transaction):
  *
- *   1. takes a transaction-scoped advisory lock on (user, feature[, scope]), so a second request
- *      for the same cap waits until the first one commits;
+ *   1. takes a transaction-scoped advisory lock on (user, feature), not per scope, so a second
+ *      request for the same feature waits until the first one commits, and a per-scope cap and
+ *      its per-user backstop are checked under the same lock;
  *   2. inserts the ai_usage row only if the count in the window is still under the cap. Each
  *      statement in a READ COMMITTED transaction reads afresh, so after waiting for the lock it
  *      sees the other request's committed row;

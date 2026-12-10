@@ -115,12 +115,11 @@ export async function aiObject<T>(o: {
 }
 
 /**
- * Streams a chat answer. Routes must:
- *   - pass `abortSignal: req.signal`, so a client that leaves aborts the request and the usage
- *     row is settled (onAbort) instead of staying at model null;
- *   - call `result.consumeStream()` without awaiting it (or pass `consumeSseStream:
- *     consumeStream` to toUIMessageStreamResponse), so the stream runs to the end and onEnd
- *     records the model and tokens even if nobody reads the response.
+ * Streams a chat answer. aiStream starts consuming its own copy of the stream before returning
+ * (the SDK tees it, so the route still gets every chunk), so the stream runs to the end and onEnd
+ * records the model and tokens even if the route never reads the result or the client leaves.
+ * Routes should still pass `abortSignal: req.signal`: a client that leaves then stops the request
+ * (no more tokens spent) and the usage row is settled by onAbort, instead of running to the end.
  */
 export async function aiStream(o: {
   feature: AiFeature;
@@ -169,7 +168,10 @@ export async function aiStream(o: {
   };
 
   try {
-    return startStream();
+    const result = startStream();
+    // Safety net: errors reach settle() through onError/onAbort, so this copy ignores them.
+    void result.consumeStream({ onError: () => {} });
+    return result;
   } catch (error) {
     // streamText threw before starting (bad arguments): nothing was sent, so give the slot back.
     await settle({ kind: "failed", error });
