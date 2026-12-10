@@ -7,6 +7,7 @@ import { cache } from "react";
 import { db } from "@/db";
 import { users, type User } from "@/db/schema";
 import { schoolDomainFromEmail } from "@/features/profile/school";
+import { needsPolicyAgreement } from "@/features/privacy/policy-version";
 import { ApiError } from "@/lib/api";
 import { captureEvent } from "@/lib/analytics";
 import { clerkFailureDetail, isClerkPrerenderFailure } from "@/lib/clerk-failure";
@@ -222,7 +223,17 @@ export async function requireOnboardedUser(): Promise<User> {
   return user;
 }
 
-export async function apiUser(): Promise<User> {
+export type ApiUserOptions = {
+  /**
+   * Let through an onboarded student who agreed to an older Privacy Policy and Terms (L5).
+   * Only for what the agree screen needs: agreeing, /api/me, exporting and deleting the account.
+   */
+  allowOutdatedPolicy?: boolean;
+};
+
+export const POLICY_OUTDATED_MESSAGE = "Swervly's Privacy Policy and Terms changed. Reload the page to read and agree to them.";
+
+export async function apiUser(options: ApiUserOptions = {}): Promise<User> {
   const result = await resolveUser();
   if (result.status === "signed_out") {
     throw new ApiError(401, "unauthorized", "Sign in required.");
@@ -236,6 +247,11 @@ export async function apiUser(): Promise<User> {
   }
   if (result.status === "email_conflict") {
     throw new ApiError(409, "email_conflict", EMAIL_CONFLICT_MESSAGE);
+  }
+  // Same rule as the page gate in the (app) layout, so a stale tab can't keep using Swervly.
+  // Students still in onboarding agree to the current version when they finish it.
+  if (!options.allowOutdatedPolicy && result.user.onboardedAt && needsPolicyAgreement(result.user)) {
+    throw new ApiError(403, "policy_outdated", POLICY_OUTDATED_MESSAGE);
   }
   return result.user;
 }

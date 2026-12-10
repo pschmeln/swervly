@@ -5,7 +5,7 @@ import { handle, ok } from "@/lib/api";
 import { apiUser } from "@/lib/auth";
 
 export const GET = handle(async () => {
-  const user = await apiUser();
+  const user = await apiUser({ allowOutdatedPolicy: true });
   const [profile] = await db
     .select()
     .from(profiles)

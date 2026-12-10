@@ -8,7 +8,7 @@ const DeleteAccountInput = z.object({
 });
 
 export const DELETE = handle(async (req) => {
-  const user = await apiUser();
+  const user = await apiUser({ allowOutdatedPolicy: true });
   await parseBody(req, DeleteAccountInput);
   await deleteAccount(user);
   return ok({ deleted: true });

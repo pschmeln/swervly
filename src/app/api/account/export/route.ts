@@ -14,6 +14,6 @@ function accountFile(data: AccountExport): Response {
 }
 
 export const GET = handle(async () => {
-  const user = await apiUser();
+  const user = await apiUser({ allowOutdatedPolicy: true });
   return accountFile(await exportAccount(user.id));
 });
