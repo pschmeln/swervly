@@ -11,7 +11,7 @@ import { MODELS, modelList } from "@/lib/ai/models";
 
 describe("notice-strings", () => {
   it("match contract 1c exactly", () => {
-    expect(ADVISOR_VISIBILITY_NOTICE).toBe("Your co-op advisor can see this.");
+    expect(ADVISOR_VISIBILITY_NOTICE).toBe("Your co-op advisor may be given access to this.");
     expect(SERVICE_FEEDBACK_NOTICE).toBe("This goes to the Swervly team only. Your advisor won't see it.");
   });
 });

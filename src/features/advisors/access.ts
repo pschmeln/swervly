@@ -109,30 +109,6 @@ export async function studentAdvisorState(user: User): Promise<StudentAdvisorSta
   return { school, status: grantStatus(grants[0]), advisorNames: advisors.map((row) => row.name), onRoster: roster.length > 0, log };
 }
 
-/**
- * Home's prompt (D9): true only when an advisor at the student's school listed them and the student
- * has never answered. A student who stopped sharing isn't asked again.
- */
-export async function shouldPromptRoster(user: User): Promise<boolean> {
-  const secret = emailHashSecret();
-  if (!secret) return false;
-  const school = await schoolForUser(user);
-  if (!school) return false;
-  const [grants, roster] = await Promise.all([
-    db
-      .select({ one: sql<number>`1` })
-      .from(advisorGrants)
-      .where(and(eq(advisorGrants.studentUserId, user.id), eq(advisorGrants.schoolId, school.id)))
-      .limit(1),
-    db
-      .select({ one: sql<number>`1` })
-      .from(advisorRoster)
-      .where(and(eq(advisorRoster.schoolId, school.id), eq(advisorRoster.emailHmac, emailHmac(user.email, secret))))
-      .limit(1),
-  ]);
-  return grants.length === 0 && roster.length > 0;
-}
-
 export async function studentViewLog(userId: string): Promise<ViewLogEntry[]> {
   return db
     .select({ advisorName: advisorViewLog.advisorName, schoolName: schools.name, viewedAt: advisorViewLog.viewedAt, fields: advisorViewLog.fields })
@@ -168,6 +144,28 @@ export async function setAdvisorGrant(user: User, input: { schoolId: string; sha
     .set({ revokedAt: sql`now()` })
     .where(and(eq(advisorGrants.studentUserId, user.id), eq(advisorGrants.schoolId, school.id), isNull(advisorGrants.revokedAt)));
   return { status: "stopped" };
+}
+
+/**
+ * True when the student still shares under the old opt-in (a grant that counts right now, for any
+ * school). The agree screen then offers "Stop sharing with advisors" (P3, M6): v4 promised students
+ * could stop at any time, and someone who declines v5 can't reach Settings.
+ */
+export async function hasLiveAdvisorGrant(userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ one: sql<number>`1` })
+    .from(advisorGrants)
+    .where(and(eq(advisorGrants.studentUserId, userId), isNull(advisorGrants.revokedAt), eq(advisorGrants.consentVersion, ADVISOR_CONSENT_VERSION)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Stops every grant the signed-in student still has, at every school. Takes effect on the advisor's next request. */
+export async function stopAllAdvisorSharing(userId: string): Promise<void> {
+  await db
+    .update(advisorGrants)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(advisorGrants.studentUserId, userId), isNull(advisorGrants.revokedAt)));
 }
 
 // ---- Advisor side ---------------------------------------------------------------------------------

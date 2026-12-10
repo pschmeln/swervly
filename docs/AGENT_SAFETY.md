@@ -165,7 +165,7 @@ A change to any of these is always yellow, even if it's small. `scripts/prefligh
 | `src/db/**`, `drizzle/**`, `drizzle.config.ts` | Schema and migrations for real student data | Migration tested on a Neon copy of production (4.3) |
 | `src/app/api/account/**` | Export and delete-my-account. A bug here destroys or leaks someone's data | Cross-user test; the export holds only the caller's rows |
 | `src/features/profile/server.ts` | The account export and deletion code behind those routes | Cross-user test; the export holds only the caller's rows; only a missing table (42P01) may return empty |
-| `src/features/privacy/**`, `src/app/privacy/**` | Consent and the privacy policy | Wording matches what the code actually does |
+| `src/features/privacy/**`, `src/app/privacy/**`, `src/app/privacy-update/**`, `src/app/terms/**`, `src/app/api/advisors/stop-sharing/**` | Consent, the privacy policy, the Terms and the agree screen | Wording matches what the code actually does; the agree screen offers only agree, export, delete and stopping an old advisor opt-in |
 | `src/app/api/founders/**`, `src/features/moderation/**`, `src/lib/founders.ts` | Founder-only tools | Non-founders get refused |
 | `src/lib/invites.ts` | Who can join | Test refused and accepted cases |
 | `src/lib/sentry*`, `src/sentry.*`, `src/instrumentation*`, `src/lib/analytics.ts` | What leaves the app | No email, free text, pay or request bodies in events |

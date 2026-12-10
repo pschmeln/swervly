@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, ErrorNote, Field, LikertScale, Select, TextInput } from "@/components/ui";
+import { ADVISOR_VISIBILITY_NOTICE } from "@/features/advisors/notice";
 import { PublicMajorSection } from "@/features/company/public-section";
 import type { PublicMajorView } from "@/features/company/aggregate";
 import { PlaceSearch } from "@/features/location/components/place-search";
@@ -283,6 +284,8 @@ export function ReviewForm({
       {previewError ? <ErrorNote>{previewError}</ErrorNote> : null}
       {preview ? <PublicMajorSection employerName={preview.employerName} view={preview.view} /> : null}
 
+      {/* The "Send anonymous feedback" link joins this notice in P4, once that page exists. */}
+      <p className="text-sm text-neutral-700">{ADVISOR_VISIBILITY_NOTICE}</p>
       <Button type="submit" disabled={saving} className="w-full sm:w-auto">
         {saving ? "Saving…" : mode === "edit" ? "Save changes" : "Save co-op"}
       </Button>

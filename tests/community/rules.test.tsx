@@ -81,9 +81,10 @@ describe("Community rules (item 14)", () => {
 
   it("says in the privacy policy what Community stores and who sees it", () => {
     const html = renderToStaticMarkup(<PrivacyPage />);
-    expect(html).toContain("If you use");
-    expect(html).toContain("Community, we store the posts and answers you write");
-    expect(html).toContain("without your name. The founders can see who wrote them.");
+    // Community is hidden (L4); the policy says what is kept and that only the founders see it.
+    expect(html).toContain("If you used");
+    expect(html).toContain("Community before it was hidden, we keep the posts and answers you");
+    expect(html).toContain("except the founders, who can still see who wrote them");
     expect(html).toContain("its text and tags are erased");
   });
 });

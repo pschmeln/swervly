@@ -3,6 +3,7 @@ import { POST } from "@/app/api/direction/interest/route";
 import { POST as DISMISS } from "@/app/api/direction/dismiss/route";
 import type { User } from "@/db/schema";
 import { memoryUsers, resetMemory, seedMemory } from "../review/memory-db";
+import { PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 
 const auth = vi.hoisted(() => vi.fn());
 
@@ -46,7 +47,7 @@ function userRow(id: string, clerkId: string, email: string): User {
     consentDataUseAt: createdAt,
     shareReviewsConsentAt: null,
     shareReviewsConsentVersion: null,
-    privacyPolicyVersion: null,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
     communityTermsVersion: null,
     communityTermsAt: null,
     onboardedAt: createdAt,

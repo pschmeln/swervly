@@ -68,7 +68,8 @@ describe("public copy", () => {
     // #50 Action privacy + Nov 21 date
     expect(text).toContain("November 21, 2026");
     expect(text).toContain("If you use Action");
-    expect(text).toContain("Action data is private to you as the student");
+    // v5 (P3): advisors may be given access, so Action data is no longer "private to you".
+    expect(text).not.toContain("Action data is private to you as the student");
     expect(text).toContain("Authorized administrators");
     expect(text).toContain("necessary service providers");
     expect(text).toContain("not shared publicly or with other students");

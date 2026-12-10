@@ -2,8 +2,6 @@ import { count, desc, eq } from "drizzle-orm";
 import { INSTRUMENT } from "@/content/mini-ipip";
 import { db } from "@/db";
 import { assessments, rotations } from "@/db/schema";
-import { shouldPromptRoster } from "@/features/advisors/access";
-import { RosterPrompt } from "@/features/advisors/components/roster-prompt";
 import { careerRoleLabel } from "@/features/direction/career-roles";
 import { loadChosenDirection } from "@/features/direction/chosen";
 import { loadDirection } from "@/features/direction/server";
@@ -28,10 +26,9 @@ export default async function HomePage() {
   const rotationCount = Number(countRows[0]?.value ?? 0);
   const quizDone = assessmentRows[0]?.instrument === INSTRUMENT;
   const canReview = user.onboardedAt != null;
-  const [direction, chosen, rosterPrompt, plan] = await Promise.all([
+  const [direction, chosen, plan] = await Promise.all([
     quizDone ? loadDirection(user) : Promise.resolve(null),
     loadChosenDirection(user.id),
-    canReview ? shouldPromptRoster(user) : Promise.resolve(false),
     loadPlanSummary(user.id),
   ]);
   const next = nextStep({
@@ -52,7 +49,6 @@ export default async function HomePage() {
       suggestions={direction?.suggestions ?? []}
       interested={(direction?.interestedRoles ?? []).map((roleType) => ({ roleType, label: careerRoleLabel(roleType) }))}
       chosen={chosen}
-      notice={rosterPrompt ? <RosterPrompt /> : undefined}
     />
   );
 }

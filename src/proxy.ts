@@ -13,6 +13,7 @@ const publicPaths: RegExp[] = [
   /^\/sign-up(.*)/,
   /^\/not-eligible$/,
   /^\/privacy$/,
+  /^\/terms$/,
   /^\/invite\/(.*)/,
   /^\/\.well-known\/(.*)/,
 ];

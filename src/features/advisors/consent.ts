@@ -1,8 +1,12 @@
 /**
- * The advisor opt-in (item 15, PR 6.3, D9). Plain module: Settings, the consent screen, the advisor
- * detail page and the view log all use this list, so what students agree to is exactly what
- * advisors get. Changing the fields or wording means raising ADVISOR_CONSENT_VERSION; grants given
- * under an older version stop working until the student agrees again.
+ * What advisors may see (privacy version 5, P3). Plain module: Settings, the advisor detail page
+ * and the view log use it.
+ *
+ * Since v5 there is no student opt-in: the terms say advisors may be given access to every field
+ * except the two that ADVISOR_SCOPE names (full access ships behind ADVISOR_FULL_ACCESS in P5). Until P5, the
+ * detail page still shows only ADVISOR_FIELDS to advisors with a grant from the old opt-in, so
+ * ADVISOR_CONSENT_VERSION stays 1: raising it would cut off those grants. The field ids are what
+ * advisor_view_log records.
  */
 export const ADVISOR_CONSENT_VERSION = 1;
 
@@ -17,13 +21,5 @@ export const ADVISOR_FIELDS = [
 export type AdvisorFieldId = (typeof ADVISOR_FIELDS)[number]["id"];
 export const ADVISOR_FIELD_IDS: readonly AdvisorFieldId[] = ADVISOR_FIELDS.map((field) => field.id);
 
-export const NOT_SHARED = [
-  "Your pay",
-  "Written notes you didn't mark as shared",
-  "Your home city, quiz answers, Community posts and anything else not listed above",
-] as const;
-
-export const CONSENT_INTRO =
-  "Your school's approved co-op and career advisors will be able to open your details. Every time one does, you'll see their name, the date and what they saw below. You can stop sharing at any time, and it takes effect right away.";
-
-export const ROSTER_PROMPT = "An advisor at your school added you to their roster. Do you want to share your details with your school's advisors?";
+/** The scope students agree to in the v5 terms. */
+export const ADVISOR_SCOPE = "All fields, except the author of anonymous co-op feedback and service feedback.";

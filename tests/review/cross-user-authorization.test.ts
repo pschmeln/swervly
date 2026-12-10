@@ -4,6 +4,7 @@ import { PUT, DELETE } from "@/app/api/rotations/[id]/route";
 import { GET, POST } from "@/app/api/rotations/route";
 import type { User } from "@/db/schema";
 import { memorySnapshot, resetMemory, seedMemory } from "./memory-db";
+import { PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 
 const auth = vi.hoisted(() => vi.fn());
 
@@ -57,7 +58,7 @@ function userRow(id: string, clerkId: string, email: string, onboardedAt: Date |
     consentDataUseAt: new Date("2026-02-01T00:00:00.000Z"),
     shareReviewsConsentAt: new Date("2026-02-01T00:00:00.000Z"),
     shareReviewsConsentVersion: 1,
-    privacyPolicyVersion: 2,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
     communityTermsVersion: null,
     communityTermsAt: null,
     onboardedAt,

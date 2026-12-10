@@ -178,7 +178,7 @@ describe("rendering", () => {
   });
 
   it("the request form asks for Privacy agreement only from someone who never gave it", () => {
-    expect(renderToStaticMarkup(<AdvisorRequestForm schoolName="University of Cincinnati" needsPrivacy />)).toContain("I agree to the Swervly Privacy Policy.");
+    expect(renderToStaticMarkup(<AdvisorRequestForm schoolName="University of Cincinnati" needsPrivacy />)).toContain("I have read and agree to the Privacy Policy and the Terms of Use");
     expect(renderToStaticMarkup(<AdvisorRequestForm schoolName="University of Cincinnati" needsPrivacy={false} />)).not.toContain("I agree");
   });
 });
