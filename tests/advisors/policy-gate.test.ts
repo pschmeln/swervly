@@ -51,7 +51,6 @@ vi.mock("@/features/advisors/server", () => ({
 }));
 vi.mock("@/features/advisors/access", () => ({
   viewStudent: spy("viewStudent"),
-  setAdvisorGrant: spy("setAdvisorGrant"),
   stopAllAdvisorSharing: spy("stopAllAdvisorSharing"),
 }));
 vi.mock("@/features/advisors/roster", () => ({ advisorDashboard: spy("advisorDashboard"), changeRoster: spy("changeRoster") }));
@@ -61,6 +60,7 @@ const { default: AdvisorStudentPage } = await import("@/app/(app)/advisors/stude
 const { POST: rosterPost } = await import("@/app/api/advisors/roster/route");
 const { POST: requestPost } = await import("@/app/api/advisors/request/route");
 const { POST: grantPost } = await import("@/app/api/advisors/grant/route");
+const { GRANT_CLOSED_MESSAGE } = await import("@/features/advisors/copy");
 
 const agreedAt = new Date("2026-11-22T00:00:00.000Z");
 function advisorBelowV5(): User {
@@ -109,6 +109,25 @@ describe("advisor below the current policy version", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ error: { code: "policy_outdated" } });
     expect(mocks.advisorCalls).toEqual([]);
+  });
+});
+
+describe("the old opt-in route", () => {
+  it.each([
+    ["turning sharing on", { schoolId: "00000000-0000-4000-8000-0000000000c1", share: true, version: 1 }],
+    ["turning sharing off", { schoolId: "00000000-0000-4000-8000-0000000000c1", share: false }],
+    ["an empty body", {}],
+  ])("refuses a v5 student %s with 403 grant_closed and writes nothing", async (_name, body) => {
+    mocks.row.current = { ...advisorBelowV5(), email: "student@mail.uc.edu", school: "mail.uc.edu", privacyPolicyVersion: 5 };
+    const response = await grantPost(post("/api/advisors/grant", body), ctx);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: "grant_closed", message: GRANT_CLOSED_MESSAGE } });
+    expect(mocks.advisorCalls).toEqual([]);
+    expect(mocks.selects.count).toBe(1); // the users row; the db mock has no insert or update at all
+  });
+
+  it("the message points to Stop sharing", () => {
+    expect(GRANT_CLOSED_MESSAGE).toBe("This setting no longer exists. To stop sharing from an old opt-in, use Stop sharing in Settings.");
   });
 });
 

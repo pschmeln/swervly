@@ -140,33 +140,6 @@ export async function studentViewLog(userId: string): Promise<ViewLogEntry[]> {
 }
 
 /**
- * Turn sharing on or off for the student's own school. The school must be the one their sign-in
- * email belongs to; the body can't name another. Off takes effect on the advisor's next request.
- */
-export async function setAdvisorGrant(user: User, input: { schoolId: string; share: boolean; version?: number }): Promise<{ status: StudentAdvisorState["status"] }> {
-  const school = await schoolForUser(user);
-  if (!school || school.id !== input.schoolId) throw NOT_FOUND();
-  if (input.share) {
-    if (input.version !== ADVISOR_CONSENT_VERSION) {
-      throw new ApiError(409, "consent_changed", "What advisors can see has changed. Reload the page and read it again.");
-    }
-    await db
-      .insert(advisorGrants)
-      .values({ studentUserId: user.id, schoolId: school.id, consentVersion: ADVISOR_CONSENT_VERSION })
-      .onConflictDoUpdate({
-        target: [advisorGrants.studentUserId, advisorGrants.schoolId],
-        set: { consentVersion: ADVISOR_CONSENT_VERSION, grantedAt: sql`now()`, revokedAt: null },
-      });
-    return { status: "sharing" };
-  }
-  await db
-    .update(advisorGrants)
-    .set({ revokedAt: sql`now()` })
-    .where(and(eq(advisorGrants.studentUserId, user.id), eq(advisorGrants.schoolId, school.id), isNull(advisorGrants.revokedAt)));
-  return { status: "stopped" };
-}
-
-/**
  * True when the student still shares under the old opt-in (a grant that counts right now, for any
  * school). The agree screen then offers "Stop sharing with advisors" (P3, M6): v4 promised students
  * could stop at any time, and someone who declines v5 can't reach Settings.
