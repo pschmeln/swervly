@@ -317,7 +317,7 @@ describe("released anonymous items are locked", () => {
     expect(response.status).toBe(409);
     expect(((await response.json()) as { error: { code: string; message: string } }).error).toEqual({
       code: "already_released",
-      message: "Already sent to advisors: delete it and send a new one to change it.",
+      message: "Locked after the weekly release: delete it and send a new one to change it.",
     });
     expect(memoryRows("coop_feedback").find((row) => row.id === mine)).toMatchObject({ body: "Released text 0", category: "workload" });
     expect(advisorBodies()).toContain("Released text 0");

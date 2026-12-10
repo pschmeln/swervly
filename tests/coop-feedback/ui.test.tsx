@@ -60,11 +60,11 @@ describe("the student's own list", () => {
 });
 
 describe("a released anonymous item in the student's list", () => {
-  it("says it was already sent and how to change it", () => {
+  it("says it is locked after the weekly release and how to change it", () => {
     const html = renderToStaticMarkup(
       <MyCoopFeedback items={[{ id: "r", employerName: "Medtronic", category: "workload", body: "Sent", showName: false, hidden: false, locked: true, sentLabel: "Sent October 2026" }]} />,
     );
-    expect(html).toContain("Already sent to advisors: delete it and send a new one to change it.");
+    expect(html).toContain("Locked after the weekly release: delete it and send a new one to change it.");
   });
 });
 

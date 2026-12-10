@@ -39,7 +39,7 @@ export const ADVISORS_CANT_SEND = "Advisors and Swervly founders can't send co-o
 export const HIDDEN_BY_ADVISOR = "Hidden by an advisor";
 
 /** An anonymous item sent before the latest weekly release: its text and category are locked. */
-export const ALREADY_RELEASED = "Already sent to advisors: delete it and send a new one to change it.";
+export const ALREADY_RELEASED = "Locked after the weekly release: delete it and send a new one to change it.";
 
 export const NO_SCHOOL_MESSAGE = "Your school isn't set up on Swervly yet, so there's no advisor to send feedback to.";
 
