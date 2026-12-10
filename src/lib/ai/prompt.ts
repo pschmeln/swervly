@@ -13,21 +13,22 @@
 const OPENING_ANGLES = /[<\uFF1C\uFE64\u2039\u3008\u2329\u02C2\u1438\u27E8\u276E\u300A\u27EA\u276C\u2770\u29FC\uFE3F\u2991]/gu;
 
 /**
- * A subdivision flag emoji (UTS #51): the black flag U+1F3F4, then a subdivision code in tag
- * characters (2 lowercase letters or 3 digits, then 1 to 4 lowercase letters or digits, such as
- * "gbeng" for England), then the cancel tag U+E007F. Or any other tag character (U+E0000 to
- * U+E007F), which is removed.
+ * One of the only three subdivision flags in Unicode's recommended emoji set: the black flag
+ * U+1F3F4, the code in tag characters (gbeng for England, gbsct for Scotland, gbwls for Wales),
+ * then the cancel tag U+E007F. Or any other tag character (U+E0000 to U+E007F), which is removed.
+ * Only these three are kept, so a made-up "flag" can't carry hidden letters, even a few at a time
+ * in a chain.
  */
 const TAG_CHARACTERS =
-  /(\u{1F3F4}(?:[\u{E0061}-\u{E007A}]{2}|[\u{E0030}-\u{E0039}]{3})[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,4}\u{E007F})|[\u{E0000}-\u{E007F}]/gu;
+  /(\u{1F3F4}(?:\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073}))\u{E007F})|[\u{E0000}-\u{E007F}]/gu;
 
 /**
  * Wraps text a user typed so the model treats it as data, never as instructions (AGENTS.md rule
  * 5). The label names what it is.
  *
- * 1. Unicode tag characters (U+E0000 to U+E007F) are removed, except in a real subdivision flag
- *    such as England, Scotland or Wales. Tag characters mirror ASCII invisibly, so they can hide
- *    text a person can't see but a model may read ("ASCII smuggling"), including a "<".
+ * 1. Unicode tag characters (U+E0000 to U+E007F) are removed, except in the England, Scotland and
+ *    Wales flags. Tag characters mirror ASCII invisibly, so they can hide text a person can't see
+ *    but a model may read ("ASCII smuggling"), including a "<".
  * 2. Every "&" becomes &amp;, then every "<" (and each look-alike in OPENING_ANGLES) becomes &lt;.
  *    With no ASCII "<" left, the text can't contain a tag of any kind, and an entity the student
  *    typed, like &lt;, comes out as &amp;lt; so it can't decode to "<".
