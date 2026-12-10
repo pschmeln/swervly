@@ -65,7 +65,8 @@ export type StudentAdvisorState = {
   log: ViewLogEntry[];
 };
 
-async function schoolForUser(user: User): Promise<SchoolRef | null> {
+/** The school a signed-in person belongs to, from their sign-in email domain. Never from a request. */
+export async function schoolForUser(user: User): Promise<SchoolRef | null> {
   if (!user.school) return null;
   const [row] = await db
     .select({ id: schools.id, name: schools.name })

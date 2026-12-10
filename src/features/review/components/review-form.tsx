@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, ErrorNote, Field, LikertScale, Select, TextInput } from "@/components/ui";
@@ -284,8 +285,17 @@ export function ReviewForm({
       {previewError ? <ErrorNote>{previewError}</ErrorNote> : null}
       {preview ? <PublicMajorSection employerName={preview.employerName} view={preview.view} /> : null}
 
-      {/* The "Send anonymous feedback" link joins this notice in P4, once that page exists. */}
-      <p className="text-sm text-neutral-700">{ADVISOR_VISIBILITY_NOTICE}</p>
+      <p className="text-sm text-neutral-700">
+        {ADVISOR_VISIBILITY_NOTICE} Want to tell your advisor something without your name?{" "}
+        <Link
+          className="font-medium underline underline-offset-2"
+          href={editing ? `${ROUTES.coopFeedback}?rotation=${editing.id}` : ROUTES.coopFeedback}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Send anonymous feedback
+        </Link>
+      </p>
       <Button type="submit" disabled={saving} className="w-full sm:w-auto">
         {saving ? "Saving…" : mode === "edit" ? "Save changes" : "Save co-op"}
       </Button>
