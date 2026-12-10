@@ -1,8 +1,10 @@
 /**
  * "<" and the characters that read as "<": fullwidth U+FF1C, small U+FE64, single angle quote
- * U+2039, CJK angle bracket U+3008, and U+2329, which is canonically the same character as U+3008.
+ * U+2039, CJK angle bracket U+3008, U+2329 (canonically the same character as U+3008), modifier
+ * letter left arrowhead U+02C2, Canadian syllabics Pa U+1438, mathematical left angle bracket
+ * U+27E8, and heavy left-pointing angle quotation mark ornament U+276E.
  */
-const OPENING_ANGLES = /[<\uFF1C\uFE64\u2039\u3008\u2329]/g;
+const OPENING_ANGLES = /[<\uFF1C\uFE64\u2039\u3008\u2329\u02C2\u1438\u27E8\u276E]/g;
 
 /**
  * Wraps text a user typed so the model treats it as data, never as instructions (AGENTS.md rule
