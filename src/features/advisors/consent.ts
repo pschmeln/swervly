@@ -3,7 +3,7 @@
  * and the view log use it.
  *
  * Since v5 there is no student opt-in: the terms say advisors may be given access to every field
- * except ADVISOR_SCOPE names (full access ships behind ADVISOR_FULL_ACCESS in P5). Until P5, the
+ * except the two that ADVISOR_SCOPE names (full access ships behind ADVISOR_FULL_ACCESS in P5). Until P5, the
  * detail page still shows only ADVISOR_FIELDS to advisors with a grant from the old opt-in, so
  * ADVISOR_CONSENT_VERSION stays 1: raising it would cut off those grants. The field ids are what
  * advisor_view_log records.
@@ -23,4 +23,3 @@ export const ADVISOR_FIELD_IDS: readonly AdvisorFieldId[] = ADVISOR_FIELDS.map((
 
 /** The scope students agree to in the v5 terms. */
 export const ADVISOR_SCOPE = "All fields, except the author of anonymous co-op feedback and service feedback.";
-
