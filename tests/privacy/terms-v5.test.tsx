@@ -33,7 +33,7 @@ const { ADVISOR_SCOPE } = await import("@/features/advisors/consent");
 const { AdvisorRequestForm } = await import("@/features/advisors/components/advisor-request-form");
 const { ADVISOR_VISIBILITY_NOTICE } = await import("@/features/advisors/notice");
 const { ReviewForm } = await import("@/features/review/components/review-form");
-const { OnboardingFlow } = await import("@/features/profile/components/onboarding-flow");
+const { DATA_USE_CONSENT_LABEL, OnboardingFlow } = await import("@/features/profile/components/onboarding-flow");
 const { EMPTY_LOCATION } = await import("@/features/location/components/location-fields");
 const { isPublicPath } = await import("@/proxy");
 
@@ -228,14 +228,19 @@ describe("v5 copy stays true before P5 and the lawyer", () => {
 
   it("puts features that aren't built yet in the future: AI projects, personalization, the threshold, the assistant", () => {
     const { privacy, terms, changes } = surfaces();
-    for (const [name, html] of Object.entries({ privacy, terms, changes })) {
-      expect(html, name).toMatch(/when (it is|they are) available/i);
+    for (const [name, html] of Object.entries({ privacy, terms, changes, signUpLabel: DATA_USE_CONSENT_LABEL })) {
+      expect(html, name).toMatch(/when (it is|they are|those features are) available/i);
       expect(html, name).not.toMatch(/Swervly uses your personality/);
       expect(html, name).not.toMatch(/Anonymous co-op feedback(<\/strong>)? reaches/);
       expect(html, name).not.toMatch(/Some features use AI models, through OpenRouter/);
     }
     expect(privacy).toContain("Swervly will use your");
     expect(privacy).toContain("advisors will be able to ask");
+    // Sign-up: project-helper chats, personalization and AI are all future.
+    expect(DATA_USE_CONSENT_LABEL).toContain("my project-helper chats will be stored too");
+    expect(DATA_USE_CONSENT_LABEL).toContain("Swervly will use my quiz results and skill ratings to personalize my projects");
+    expect(DATA_USE_CONSENT_LABEL).toContain("features that use AI will send");
+    expect(DATA_USE_CONSENT_LABEL).not.toMatch(/project-helper chats are stored|AI send what/);
   });
 
   it("names error monitoring and analytics providers and what they receive", () => {
@@ -243,6 +248,8 @@ describe("v5 copy stays true before P5 and the lawyer", () => {
     expect(privacy).toContain("Sentry, for error monitoring");
     expect(privacy).toContain("PostHog, for");
     expect(privacy).toContain("internal account number");
+    expect(privacy).toContain("is designed not to send either of them");
+    expect(privacy).toContain("Deleting your account doesn&#x27;t remove error reports or analytics events already sent to Sentry or PostHog");
   });
 
   it("tells someone who declines that they can still leave from the update screen", () => {

@@ -228,8 +228,11 @@ export default function PrivacyPage() {
             scrubbed out before a report leaves Swervly. PostHog, for
             product analytics, receives your internal account number and a few
             events (signing up, finishing the quiz, saving a review and viewing
-            Direction). Swervly doesn&apos;t send either of them your email, pay,
-            reviews or other text you write.
+            Direction). Swervly is designed not to send either of them your
+            email, pay, reviews or other text you write. Deleting your account
+            doesn&apos;t remove error reports or analytics events already sent to
+            Sentry or PostHog; they expire under those services&apos; retention
+            settings.
           </p>
         </section>
 

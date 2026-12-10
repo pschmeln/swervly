@@ -19,7 +19,7 @@ export const PAGE_SIZE = 5;
 export const PAGE_COUNT = Math.ceil(QUIZ_ITEMS.length / PAGE_SIZE);
 
 export const DATA_USE_CONSENT_LABEL =
-  "I agree that my profile (including where I want to work), quiz answers, co-op reviews, skill ratings, projects, check-ins and project-helper chats are stored so Swervly can show them to me, match me with roles, personalize my projects, list companies in my area first, and so the founders can operate the service. Features that use AI send what they need to AI model providers through OpenRouter.";
+  "I agree that my profile (including where I want to work), quiz answers, co-op reviews, skill ratings, projects and check-ins are stored so Swervly can show them to me, match me with roles, list companies in my area first, and so the founders can operate the service. When those features are available, my project-helper chats will be stored too, Swervly will use my quiz results and skill ratings to personalize my projects, and features that use AI will send what they need to AI model providers through OpenRouter.";
 
 export { SHARE_REVIEWS_CONSENT_LABEL };
 

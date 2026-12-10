@@ -55,10 +55,10 @@ export const RosterInput = z.discriminatedUnion("action", [
 ]);
 export type RosterInput = z.infer<typeof RosterInput>;
 
-/** A student turning advisor sharing on or off (PR 6.3). The school must be their own; version is the consent they read. */
 /** "Stop sharing with advisors" on the agree screen. Nothing to choose: it stops every grant the student has. */
 export const StopSharingInput = z.object({ stop: z.literal(true) });
 
+/** A student turning advisor sharing on or off (PR 6.3). The school must be their own; version is the consent they read. */
 export const AdvisorGrantInput = z.object({
   schoolId: z.uuid(),
   share: z.boolean(),

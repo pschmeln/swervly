@@ -73,7 +73,7 @@ if [ "$nfiles" -gt "$LARGE_FILES" ] || [ "$nlines" -gt "$LARGE_LINES" ]; then
 fi
 
 # 4. Sensitive paths: changes here always need permission
-sensitive='^(src/lib/auth\.ts|src/proxy\.ts|src/db/|drizzle/|src/app/api/account/|src/features/profile/server\.ts|src/lib/ai/|src/features/privacy/|src/app/privacy/|src/app/privacy-update/|src/app/terms/|src/app/api/founders/|src/features/moderation/|src/lib/founders\.ts|src/lib/invites\.ts|src/lib/sentry|src/sentry\.|src/instrumentation|src/lib/analytics\.ts|src/content/|package\.json|package-lock\.json|next\.config\.|drizzle\.config\.|tsconfig\.json|eslint\.config\.|vitest\.config\.|\.github/|\.env\.example|\.gitignore|AGENTS\.md|CONTRIBUTING\.md|docs/AGENT_SAFETY\.md|scripts/)'
+sensitive='^(src/lib/auth\.ts|src/proxy\.ts|src/db/|drizzle/|src/app/api/account/|src/features/profile/server\.ts|src/lib/ai/|src/features/privacy/|src/app/privacy/|src/app/privacy-update/|src/app/terms/|src/app/api/advisors/stop-sharing/|src/app/api/founders/|src/features/moderation/|src/lib/founders\.ts|src/lib/invites\.ts|src/lib/sentry|src/sentry\.|src/instrumentation|src/lib/analytics\.ts|src/content/|package\.json|package-lock\.json|next\.config\.|drizzle\.config\.|tsconfig\.json|eslint\.config\.|vitest\.config\.|\.github/|\.env\.example|\.gitignore|AGENTS\.md|CONTRIBUTING\.md|docs/AGENT_SAFETY\.md|scripts/)'
 hits="$(printf '%s\n' "$changed" | grep -E "$sensitive" || true)"
 if [ -n "$hits" ]; then
   ASK "sensitive files changed (see docs/AGENT_SAFETY.md, 'Sensitive files'):"
