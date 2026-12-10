@@ -253,6 +253,7 @@ describe("timeouts-refund", () => {
     await result.consumeStream({ onError: () => {} });
     await vi.waitFor(() => expect(fakeState.rows).toHaveLength(0));
     expect(fakeState.statements.some((s) => s.sql.startsWith('delete from "ai_usage"'))).toBe(true);
+    expect(mocks.reports.map((r) => r[0])).toEqual(["ai_timeout"]);
   });
 });
 
@@ -335,6 +336,19 @@ describe("stream-aborted-settles-usage", () => {
     request.abort();
     await vi.waitFor(() => expect(fakeState.rows).toHaveLength(0));
     expect(fakeState.statements.some((st) => st.sql.startsWith('delete from "ai_usage"'))).toBe(true);
+    // The client left: not a timeout.
+    expect(mocks.reports.map((r) => r[0])).toEqual(["ai_client_abort"]);
+  });
+
+  it("signal already aborted at the call: refunded and reported as a client abort, not a timeout", async () => {
+    respond = (_body, init) => hang(init);
+    const request = new AbortController();
+    request.abort();
+    const result = await streamCall({ abortSignal: request.signal });
+    void result.consumeStream({ onError: () => {} });
+    await vi.waitFor(() => expect(mocks.reports).toHaveLength(1));
+    expect(fakeState.rows).toHaveLength(0);
+    expect(mocks.reports.map((r) => r[0])).toEqual(["ai_client_abort"]);
   });
 
   it("a route that never reads the result: the row still ends with the model and tokens", async () => {

@@ -163,7 +163,9 @@ export async function aiStream(o: {
       reportCallFailure("ai_stream_interrupted", lease, outcome.error);
     } else {
       await refundUsage(lease);
-      reportCallFailure(isTimeout(outcome.error) ? "ai_timeout" : "ai_provider_error", lease, outcome.error);
+      // The route's signal aborts with an AbortError too: that's the client leaving, not a timeout.
+      const code = o.abortSignal?.aborted ? "ai_client_abort" : isTimeout(outcome.error) ? "ai_timeout" : "ai_provider_error";
+      reportCallFailure(code, lease, outcome.error);
     }
   };
 
