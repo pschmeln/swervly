@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allTargetsMet, gapFor, rankGaps, topGaps, TOP_GAPS, type GapInputSkill, type Ratings } from "@/features/action/gaps";
 import { styleInstructions, styleProfile, styleTags, traitBand } from "@/features/action/style";
+import { traitBand as profileTraitBand } from "@/features/profile/traits";
 import type { TraitScores } from "@/features/profile/scoring";
 
 // Ten skills of one occupation, importance and target level on the 1–5 scale.
@@ -136,4 +137,69 @@ it("invalid Big Five sums use the neutral profile instead of classifying ability
     expect(new Set(Object.values(profile.settings))).toEqual(new Set(["neutral"]));
     expect(profile.strongSkillIds).toEqual(["good"]);
   }
+});
+
+describe("independent review runtime boundaries", () => {
+  const skill = { skillId: "x", importance: 4, targetLevel: 3 };
+  const unsafeRatings = (value: unknown) => ({ x: value }) as Ratings;
+  it("invalid ratings are unrated and cannot make allTargetsMet true", () => {
+    for (const value of [NaN, Infinity, -Infinity, 0, 6, 2.5, "5", true, null, undefined]) {
+      expect(rankGaps([skill], unsafeRatings(value))).toEqual([]);
+      expect(topGaps([skill], unsafeRatings(value))).toEqual([]);
+      expect(allTargetsMet([skill], unsafeRatings(value))).toBe(false);
+      expect(() => gapFor(4, 3, value as number)).toThrow();
+    }
+    for (const rating of [1, 2, 3, 4, 5]) expect(rankGaps([skill], unsafeRatings(rating))).toHaveLength(1);
+  });
+  it("rejects invalid importance and target levels even when no rating exists", () => {
+    for (const value of [NaN, Infinity, 0, 6, 2.5, "4"]) {
+      for (const field of ["importance", "targetLevel"]) {
+        const invalid = { ...skill, [field]: value } as GapInputSkill;
+        expect(() => rankGaps([invalid], {})).toThrow();
+        expect(() => allTargetsMet([invalid], { x: 5 })).toThrow();
+      }
+      expect(() => gapFor(value as number, 3, 2)).toThrow();
+      expect(() => gapFor(4, value as number, 2)).toThrow();
+    }
+  });
+  it("rejects duplicate skill IDs including identical rows", () => {
+    for (const second of [skill, { ...skill, targetLevel: 5 }]) {
+      expect(() => rankGaps([skill, second], { x: 5 })).toThrow(/duplicate/i);
+      expect(() => allTargetsMet([skill, second], { x: 5 })).toThrow(/duplicate/i);
+    }
+    expect(() => rankGaps([{ ...skill, skillId: " " }], {})).toThrow();
+  });
+  it("ignores inherited ratings, including Object.prototype names", () => {
+    const inherited: Ratings = Object.create({ x: 5 });
+    expect(rankGaps([skill], inherited)).toEqual([]);
+    expect(allTargetsMet([skill], inherited)).toBe(false);
+    expect(rankGaps([{ ...skill, skillId: "toString" }], {})).toEqual([]);
+    expect(styleProfile(null, inherited).strongSkillIds).toEqual([]);
+    const own: Ratings = Object.assign(Object.create(null), { x: 5 });
+    expect(allTargetsMet([skill], own)).toBe(true);
+  });
+  it("keeps instruction order across JSONB-like key reordering and JSON round trips", () => {
+    const profile = styleProfile(scores(18, 17, 16, 15, 19), ALEX);
+    const roundTrip = JSON.parse(JSON.stringify(profile));
+    roundTrip.settings = Object.fromEntries(Object.entries(roundTrip.settings).sort(([a], [b]) => a < b ? -1 : 1));
+    expect(styleInstructions(roundTrip)).toEqual(styleInstructions(profile));
+    expect(styleInstructions(roundTrip)).toEqual([
+      "Keep the project open-ended and include a 'choose your own twist' step.",
+      "Give a detailed plan and make documentation part of the deliverable.",
+      "Include a demo, a short presentation, or an interview with a working engineer.",
+      "Frame it around helping a real person or group.",
+      "Use more checkpoints, a small first week, and an 'if you're stuck' fallback for each week.",
+    ]);
+    expect(styleTags(roundTrip)).toEqual(styleTags(profile));
+    expect(rankGaps(JSON.parse(JSON.stringify(SKILLS)), JSON.parse(JSON.stringify(ALEX)))).toEqual(rankGaps(SKILLS, ALEX));
+  });
+  it("accepts only own integer strong-skill ratings 4 and 5", () => {
+    const ratings = { a: 4, z: 5, below: 3, fraction: 4.5, over: 6, nan: NaN, inf: Infinity, text: "4" } as unknown as Record<string, number>;
+    expect(styleProfile(null, ratings).strongSkillIds).toEqual(["a", "z"]);
+  });
+});
+
+it("documents Action/Profile disagreement at 10 without changing either contract", () => {
+  expect([9, 10, 11, 14, 15].map(traitBand)).toEqual(["low", "mid", "mid", "mid", "high"]);
+  expect([9, 10, 11, 14, 15].map(profileTraitBand)).toEqual(["low", "low", "middle", "middle", "high"]);
 });

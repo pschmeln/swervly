@@ -3,10 +3,13 @@
  *
  * D11: personality changes the style, not the bar. This profile decides a project's shape,
  * framing and pacing only. It never takes or returns target skills, hours, weeks or levels, so
- * those stay the same for every personality (tests/action/style.test.ts checks this).
+ * those stay the same for every personality (tests/action/gaps-style.test.ts checks this).
  *
  * Each Big Five sum (Mini-IPIP, 4–20) is grouped as low ≤ 9, mid 10–14 or high ≥ 15. A mid
  * score, or no quiz at all, gives the neutral setting for that trait.
+ * Contract discrepancy: Profile traits.ts uses low <= 10, middle 11–14, high >= 15.
+ * Action v1 intentionally retains D11 thresholds; archetype still uses Profile rules.
+ * Score 10 is therefore mid here but low in Profile. Unification needs a separate approved contract.
  */
 import { TRAITS, type Trait } from "@/content/mini-ipip";
 import { archetypeFor } from "@/features/profile/archetype";
@@ -97,5 +100,6 @@ const INSTRUCTIONS: Record<Exclude<StyleSettings[keyof StyleSettings], "neutral"
  * decide shape, framing and pacing only; difficulty comes from the ratings.
  */
 export function styleInstructions(profile: StyleProfile): string[] {
-  return Object.values(profile.settings).flatMap((value) => (value === "neutral" ? [] : [INSTRUCTIONS[value]]));
+  const { spec, plan, share, framing, pacing } = profile.settings;
+  return [spec, plan, share, framing, pacing].flatMap((value) => (value === "neutral" ? [] : [INSTRUCTIONS[value]]));
 }
