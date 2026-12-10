@@ -225,8 +225,9 @@ export async function requireOnboardedUser(): Promise<User> {
 
 export type ApiUserOptions = {
   /**
-   * Let through an onboarded student who agreed to an older Privacy Policy and Terms (L5).
-   * Only for what the agree screen needs: agreeing, /api/me, exporting and deleting the account.
+   * Let through someone who agreed to an older Privacy Policy and Terms (L5). Only for what the
+   * agree screen needs: agreeing, /api/me, exporting and deleting the account, and stopping an
+   * old advisor opt-in.
    */
   allowOutdatedPolicy?: boolean;
 };
@@ -248,9 +249,10 @@ export async function apiUser(options: ApiUserOptions = {}): Promise<User> {
   if (result.status === "email_conflict") {
     throw new ApiError(409, "email_conflict", EMAIL_CONFLICT_MESSAGE);
   }
-  // Same rule as the page gate in the (app) layout, so a stale tab can't keep using Swervly.
-  // Students still in onboarding agree to the current version when they finish it.
-  if (!options.allowOutdatedPolicy && result.user.onboardedAt && needsPolicyAgreement(result.user)) {
+  // Same rule as the page gate in the (app) layout, so a stale tab can't keep using Swervly. It
+  // covers students midway through onboarding and advisors too. Someone who never agreed (a
+  // brand-new sign-up) isn't refused: needsPolicyAgreement is false until they first agree.
+  if (!options.allowOutdatedPolicy && needsPolicyAgreement(result.user)) {
     throw new ApiError(403, "policy_outdated", POLICY_OUTDATED_MESSAGE);
   }
   return result.user;

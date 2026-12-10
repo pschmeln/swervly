@@ -23,7 +23,9 @@ import {
   grantStatus,
   loadStudentDetail,
   requireStudentAccess,
+  hasLiveAdvisorGrant,
   setAdvisorGrant,
+  stopAllAdvisorSharing,
   viewStudent,
   type StudentAdvisorState,
 } from "@/features/advisors/access";
@@ -113,6 +115,30 @@ describe("who an advisor can see", () => {
     captured.length = 0;
     await expect(viewStudent(ucAdvisor, STUDENT)).rejects.toMatchObject({ status: 404 });
     expect(studentDataRead()).toBe(false);
+  });
+
+  it("stopping from the agree screen revokes only the signed-in student's own grants, and access ends", async () => {
+    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toBeTruthy();
+    captured.length = 0;
+    await stopAllAdvisorSharing(STUDENT);
+    expect(captured).toHaveLength(1);
+    const revoke = captured[0]!;
+    expect(revoke.sql).toMatch(/^update "advisor_grants" set "revoked_at" = now\(\) where \("advisor_grants"\."student_user_id" = \$1 and "advisor_grants"\."revoked_at" is null\)$/);
+    expect(revoke.params).toEqual([STUDENT]);
+    captured.length = 0;
+    await expect(viewStudent(ucAdvisor, STUDENT)).rejects.toMatchObject({ status: 404 });
+    expect(studentDataRead()).toBe(false);
+  });
+
+  it("the agree screen's live-grant check reads only the student's own, current, unrevoked grant", async () => {
+    respond = (sql, params) => (sql.includes('from "advisor_grants"') && params[0] === STUDENT ? [[1]] : []);
+    expect(await hasLiveAdvisorGrant(STUDENT)).toBe(true);
+    const query = captured.at(-1)!;
+    expect(query.sql).toContain('"advisor_grants"."student_user_id" = $1');
+    expect(query.sql).toContain('"advisor_grants"."revoked_at" is null');
+    expect(query.sql).toContain('"advisor_grants"."consent_version" = $2');
+    expect(query.params.slice(0, 2)).toEqual([STUDENT, ADVISOR_CONSENT_VERSION]);
+    expect(await hasLiveAdvisorGrant("00000000-0000-4000-8000-0000000000b2")).toBe(false);
   });
 
   it("a grant under an older consent wording doesn't count", async () => {

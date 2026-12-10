@@ -6,7 +6,8 @@
  * for students who opted in (Stage 6, PR 6.2). v5: required Terms of Use; school advisors may be
  * given access to the whole account except anonymous co-op feedback authors and feedback to
  * Swervly; AI features through OpenRouter (P3). Below v5, pages redirect to the agree screen and
- * the API refuses with policy_outdated (apiUser), except agreeing, /api/me, export and delete.
+ * the API refuses with policy_outdated (apiUser), except agreeing, /api/me, export, delete and
+ * stopping an old advisor opt-in.
  *
  * Raise it only when a change affects people who already agreed (what is collected, who can
  * see it, what it is used for). Everyone below the current version is asked to agree again

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Card, PageShell } from "@/components/ui";
+import { hasLiveAdvisorGrant } from "@/features/advisors/access";
+import { StopSharingCard } from "@/features/advisors/components/stop-sharing-card";
 import { POLICY_CHANGES } from "@/features/privacy/agree";
 import { AgreeButton } from "@/features/privacy/components/agree-button";
 import { DeleteAccountCard } from "@/features/privacy/components/delete-account-card";
@@ -17,8 +19,8 @@ const linkClass =
 /**
  * The one "I agree" screen (L5), shown before anything else to students who agreed to an older
  * Privacy Policy. Outside the (app) group so the gate in its layout does not loop. Someone who
- * doesn't agree can only download their data or delete their account here: the API refuses
- * everything else with policy_outdated (apiUser).
+ * doesn't agree can only download their data, delete their account or stop an old advisor opt-in
+ * here: the API refuses everything else with policy_outdated (apiUser).
  */
 export default function PrivacyUpdatePage() {
   return (
@@ -32,6 +34,7 @@ async function PrivacyUpdate() {
   const user = await requireUser();
   if (!needsPolicyAgreement(user)) redirect(ROUTES.home);
   const changes = POLICY_CHANGES[PRIVACY_POLICY_VERSION] ?? [];
+  const sharing = await hasLiveAdvisorGrant(user.id);
 
   return (
     <PageShell
@@ -62,8 +65,8 @@ async function PrivacyUpdate() {
       <Card>
         <h2 className="text-lg font-semibold">If you don&apos;t agree</h2>
         <p className="mt-2 text-ink-2">
-          You can&apos;t use the rest of Swervly without agreeing. You can still download everything Swervly
-          stores about you and delete your account. Questions go to{" "}
+          You can&apos;t use the rest of Swervly without agreeing. You can still download a copy of your
+          account data and delete your account. Questions go to{" "}
           <a href="mailto:support@swervly.com" className="font-medium underline">
             support@swervly.com
           </a>
@@ -75,6 +78,7 @@ async function PrivacyUpdate() {
           </a>
         </p>
       </Card>
+      {sharing ? <StopSharingCard /> : null}
       <DeleteAccountCard />
     </PageShell>
   );

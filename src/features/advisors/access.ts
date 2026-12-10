@@ -146,6 +146,28 @@ export async function setAdvisorGrant(user: User, input: { schoolId: string; sha
   return { status: "stopped" };
 }
 
+/**
+ * True when the student still shares under the old opt-in (a grant that counts right now, for any
+ * school). The agree screen then offers "Stop sharing with advisors" (P3, M6): v4 promised students
+ * could stop at any time, and someone who declines v5 can't reach Settings.
+ */
+export async function hasLiveAdvisorGrant(userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ one: sql<number>`1` })
+    .from(advisorGrants)
+    .where(and(eq(advisorGrants.studentUserId, userId), isNull(advisorGrants.revokedAt), eq(advisorGrants.consentVersion, ADVISOR_CONSENT_VERSION)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Stops every grant the signed-in student still has, at every school. Takes effect on the advisor's next request. */
+export async function stopAllAdvisorSharing(userId: string): Promise<void> {
+  await db
+    .update(advisorGrants)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(advisorGrants.studentUserId, userId), isNull(advisorGrants.revokedAt)));
+}
+
 // ---- Advisor side ---------------------------------------------------------------------------------
 
 export type SharedStudent = { id: string; email: string };

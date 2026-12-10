@@ -75,6 +75,7 @@ export const ROUTES = {
   advisorRequest: "/api/advisors/request",
   advisorRoster: "/api/advisors/roster",
   advisorGrant: "/api/advisors/grant",
+  advisorStopSharing: "/api/advisors/stop-sharing",
   advisorStudent: "/advisors/students/[id]",
   password: "/api/account/password",
   preferences: "/api/account/preferences",

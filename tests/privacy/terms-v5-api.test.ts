@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   saveAssessment: vi.fn(),
   saveShareDefault: vi.fn(),
   agreeToPolicy: vi.fn(),
+  stopAllAdvisorSharing: vi.fn(),
+  requestAdvisorAccess: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -45,6 +47,8 @@ vi.mock("@/features/profile/server", () => ({
   saveAssessment: mocks.saveAssessment,
 }));
 vi.mock("@/features/profile/account-actions", () => ({ saveShareDefault: mocks.saveShareDefault }));
+vi.mock("@/features/advisors/access", () => ({ stopAllAdvisorSharing: mocks.stopAllAdvisorSharing }));
+vi.mock("@/features/advisors/server", () => ({ requestAdvisorAccess: mocks.requestAdvisorAccess }));
 vi.mock("@/features/privacy/agree", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/privacy/agree")>()),
   agreeToPolicy: mocks.agreeToPolicy,
@@ -57,6 +61,8 @@ const { GET: meGet } = await import("@/app/api/me/route");
 const { PUT: preferencesPut } = await import("@/app/api/account/preferences/route");
 const { PUT: profilePut } = await import("@/app/api/profile/route");
 const { POST: assessmentPost } = await import("@/app/api/assessment/route");
+const { POST: stopSharingPost } = await import("@/app/api/advisors/stop-sharing/route");
+const { POST: advisorRequestPost } = await import("@/app/api/advisors/request/route");
 
 const ctx = { params: Promise.resolve({}) };
 const ID = "00000000-0000-4000-8000-0000000000a4";
@@ -118,7 +124,7 @@ const profileBody = {
 const quizBody = { instrument: INSTRUMENT, answers: Object.fromEntries(QUIZ_ITEMS.map((item) => [item.id, 3])) };
 
 beforeEach(() => {
-  for (const fn of [mocks.exportAccount, mocks.deleteAccount, mocks.saveProfile, mocks.saveAssessment, mocks.saveShareDefault, mocks.agreeToPolicy]) fn.mockReset();
+  for (const fn of [mocks.exportAccount, mocks.deleteAccount, mocks.saveProfile, mocks.saveAssessment, mocks.saveShareDefault, mocks.agreeToPolicy, mocks.stopAllAdvisorSharing, mocks.requestAdvisorAccess]) fn.mockReset();
   mocks.exportAccount.mockResolvedValue({ user: { id: ID } });
   mocks.saveProfile.mockResolvedValue({ saved: true });
   mocks.saveAssessment.mockResolvedValue({ saved: true });
@@ -156,6 +162,16 @@ describe("a v4 student who hasn't agreed to v5", () => {
     expect(mocks.agreeToPolicy).not.toHaveBeenCalled();
   });
 
+  it("can stop an old advisor opt-in from the agree screen without agreeing, for their own id only", async () => {
+    const bad = await stopSharingPost(json("POST", "/api/advisors/stop-sharing", { stop: false }), ctx);
+    expect(bad.status).toBe(400);
+    expect(mocks.stopAllAdvisorSharing).not.toHaveBeenCalled();
+    const response = await stopSharingPost(json("POST", "/api/advisors/stop-sharing", { stop: true, userId: "00000000-0000-4000-8000-0000000000bb" }), ctx);
+    expect(response.status).toBe(200);
+    expect(mocks.stopAllAdvisorSharing).toHaveBeenCalledWith(ID);
+    expect(mocks.agreeToPolicy).not.toHaveBeenCalled();
+  });
+
   it("can still read /api/me and agree, and agreeing records only their own id", async () => {
     expect((await meGet(json("GET", "/api/me"), ctx)).status).not.toBe(403);
     const stale = await agreePost(json("POST", "/api/privacy/agree", { version: 4 }), ctx);
@@ -187,10 +203,25 @@ describe("students who are not refused", () => {
     expect(mocks.saveAssessment).toHaveBeenCalledTimes(1);
   });
 
-  it("a student who agreed to v4 but never finished onboarding can still finish it", async () => {
+});
+
+describe("v4 users who never finished onboarding are refused too (no onboarding exemption)", () => {
+  it("a student midway through onboarding can't save the profile or the quiz under v4", async () => {
     mocks.row.current = user({ consentPrivacyAt: agreedAt, consentDataUseAt: agreedAt, privacyPolicyVersion: 4 });
     const profile = await profilePut(json("PUT", "/api/profile", profileBody), ctx);
-    expect(profile.status).toBe(200);
-    expect(mocks.saveProfile).toHaveBeenCalledTimes(1);
+    expect(profile.status).toBe(403);
+    expect((await profile.json()).error.code).toBe("policy_outdated");
+    const quiz = await assessmentPost(json("POST", "/api/assessment", quizBody), ctx);
+    expect(quiz.status).toBe(403);
+    expect(mocks.saveProfile).not.toHaveBeenCalled();
+    expect(mocks.saveAssessment).not.toHaveBeenCalled();
+  });
+
+  it("an advisor who agreed under v4 and never onboarded is refused by advisor APIs until they agree", async () => {
+    mocks.row.current = user({ consentPrivacyAt: agreedAt, privacyPolicyVersion: 4 });
+    const response = await advisorRequestPost(json("POST", "/api/advisors/request", { displayName: "Pat Lee", agreePrivacy: true }), ctx);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("policy_outdated");
+    expect(mocks.requestAdvisorAccess).not.toHaveBeenCalled();
   });
 });

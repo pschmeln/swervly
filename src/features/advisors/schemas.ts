@@ -30,7 +30,7 @@ export type FounderAdvisorInput = z.infer<typeof FounderAdvisorInput>;
 /** An advisor asking for access. The school comes from their sign-in email, never from the body. */
 export const AdvisorRequestInput = z.object({
   displayName: z.string().trim().min(2, { error: "Add your name (2 to 80 characters)." }).max(80, { error: "Use 80 characters or fewer." }),
-  agreePrivacy: z.literal(true, { error: "Agree to the Privacy Policy to continue." }),
+  agreePrivacy: z.literal(true, { error: "Agree to the Privacy Policy and the Terms of Use to continue." }),
 });
 export type AdvisorRequestInput = z.infer<typeof AdvisorRequestInput>;
 
@@ -56,6 +56,9 @@ export const RosterInput = z.discriminatedUnion("action", [
 export type RosterInput = z.infer<typeof RosterInput>;
 
 /** A student turning advisor sharing on or off (PR 6.3). The school must be their own; version is the consent they read. */
+/** "Stop sharing with advisors" on the agree screen. Nothing to choose: it stops every grant the student has. */
+export const StopSharingInput = z.object({ stop: z.literal(true) });
+
 export const AdvisorGrantInput = z.object({
   schoolId: z.uuid(),
   share: z.boolean(),
