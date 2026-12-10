@@ -23,3 +23,13 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
     return carrier.code === "23505" && (constraint === undefined || carrier.constraint === constraint);
   });
 }
+
+/**
+ * Postgres undefined_table (42P01): a migration isn't applied on this database yet. Same error
+ * shapes as isUniqueViolation; recognized by SQLSTATE only.
+ */
+export function isUndefinedTable(error: unknown): boolean {
+  return errorChain(error).some(
+    (part) => typeof part === "object" && part !== null && (part as { code?: unknown }).code === "42P01",
+  );
+}

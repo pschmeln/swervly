@@ -6,6 +6,9 @@ import { deleteAccount } from "@/features/profile/server";
 import { readApiResponse } from "@/features/profile/components/api";
 import { ApiError } from "@/lib/api";
 
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
+
 const CLERK_FAILURE_MESSAGE =
   "We could not delete your sign-in account, so nothing was removed. Please try again, or email support@swervly.com.";
 const MISSING_CLERK_ID_MESSAGE =

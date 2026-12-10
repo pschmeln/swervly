@@ -164,6 +164,7 @@ A change to any of these is always yellow, even if it's small. `scripts/prefligh
 | `src/lib/auth.ts`, `src/proxy.ts` | Who can sign in and which routes are public | Test signed-out, non-eligible email, account conflict, not onboarded |
 | `src/db/**`, `drizzle/**`, `drizzle.config.ts` | Schema and migrations for real student data | Migration tested on a Neon copy of production (4.3) |
 | `src/app/api/account/**` | Export and delete-my-account. A bug here destroys or leaks someone's data | Cross-user test; the export holds only the caller's rows |
+| `src/features/profile/server.ts` | The account export and deletion code behind those routes | Cross-user test; the export holds only the caller's rows; only a missing table (42P01) may return empty |
 | `src/features/privacy/**`, `src/app/privacy/**` | Consent and the privacy policy | Wording matches what the code actually does |
 | `src/app/api/founders/**`, `src/features/moderation/**`, `src/lib/founders.ts` | Founder-only tools | Non-founders get refused |
 | `src/lib/invites.ts` | Who can join | Test refused and accepted cases |

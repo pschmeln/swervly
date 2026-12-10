@@ -1,5 +1,5 @@
 import { PgDialect } from "drizzle-orm/pg-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   hasOutdatedShareReviewsConsent,
   hasShareReviewsConsent,
@@ -7,6 +7,9 @@ import {
   SHARE_REVIEWS_CONSENT_VERSION,
 } from "@/features/privacy/share-consent";
 import { shareReviewsConsentSql } from "@/features/profile/server";
+
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
 
 const at = new Date("2026-11-17T12:00:00Z");
 

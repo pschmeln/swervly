@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { onboardingResumeStep } from "@/features/profile/server";
+
+// server-only throws outside the Next bundler; the AI and export modules import it.
+vi.mock("server-only", () => ({}));
 
 const consentedAt = new Date("2026-01-15T15:00:00.000Z");
 

@@ -408,6 +408,71 @@ export const advisorViewLog = pgTable("advisor_view_log", {
   fields: text("fields").array().notNull().default(sql`'{}'::text[]`),
 }, (t) => [index("advisor_view_log_student_idx").on(t.studentUserId, t.viewedAt.desc())]);
 
+// ---- AI usage, advisor chat, anonymous co-op feedback (migration 0015, P1) ---------------------
+
+/**
+ * One row per model call. src/lib/ai inserts the row before the call (a reservation that counts
+ * toward the D7 cap), fills in the model that answered and the tokens afterwards, and deletes it
+ * if the provider never answered. model is empty while a call is in flight.
+ */
+export const aiUsage = pgTable("ai_usage", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  feature: text("feature").notNull(),
+  /** The plan id for per-project caps (resume_bullets). */
+  scopeId: uuid("scope_id"),
+  model: text("model"),
+  tokensIn: integer("tokens_in"),
+  tokensOut: integer("tokens_out"),
+  createdAt,
+}, (t) => [
+  check("ai_usage_feature", sql`${t.feature} in ('project_gen', 'project_replan', 'project_chat', 'resume_bullets', 'advisor_chat')`),
+  index("ai_usage_user_feature_created_idx").on(t.userId, t.feature, t.createdAt),
+]);
+
+export const advisorChatMessages = pgTable("advisor_chat_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  advisorUserId: uuid("advisor_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  schoolId: uuid("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+  threadId: uuid("thread_id").notNull(),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  toolCalls: jsonb("tool_calls"),
+  createdAt,
+}, (t) => [
+  check("advisor_chat_messages_role", sql`${t.role} in ('user', 'assistant', 'tool')`),
+  index("advisor_chat_messages_thread_idx").on(t.advisorUserId, t.threadId, t.createdAt),
+  index("advisor_chat_messages_school_idx").on(t.schoolId),
+]);
+
+/**
+ * Anonymous co-op feedback (L7). author_user_id is stored only so the student can see, edit,
+ * delete and export their own items. No advisor-facing query ever selects it.
+ */
+export const coopFeedback = pgTable("coop_feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  schoolId: uuid("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+  authorUserId: uuid("author_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  employerId: uuid("employer_id").references(() => employers.id, { onDelete: "set null" }),
+  employerName: text("employer_name"),
+  category: text("category").notNull(),
+  body: text("body").notNull(),
+  showName: boolean("show_name").notNull().default(false),
+  status: text("status").notNull().default("visible"),
+  createdAt,
+  updatedAt,
+}, (t) => [
+  check("coop_feedback_category", sql`${t.category} in ('workload', 'mentorship', 'safety', 'pay', 'culture', 'other')`),
+  check("coop_feedback_body_len", sql`char_length(${t.body}) between 1 and 2000`),
+  check("coop_feedback_status", sql`${t.status} in ('visible', 'hidden')`),
+  index("coop_feedback_school_employer_idx").on(t.schoolId, t.employerId),
+  index("coop_feedback_author_idx").on(t.authorUserId),
+]);
+
+export type AiUsage = typeof aiUsage.$inferSelect;
+export type AdvisorChatMessage = typeof advisorChatMessages.$inferSelect;
+export type CoopFeedback = typeof coopFeedback.$inferSelect;
+
 export type User = typeof users.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type AdvisorAccount = typeof advisorAccounts.$inferSelect;

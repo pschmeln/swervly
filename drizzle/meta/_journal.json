@@ -106,6 +106,13 @@
       "when": 1796200000000,
       "tag": "0014_drop_legacy_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0015_ai_advisor_feedback",
+      "breakpoints": true
     }
   ]
 }
