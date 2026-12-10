@@ -8,7 +8,7 @@ import { ROUTES } from "@/lib/constants";
 export const STOP_SHARING_LINE =
   "You chose to share your details with your school's advisors. You can stop now, whether or not you agree.";
 
-/** Agree screen (P3, M6) and Settings (P5): shown only while the student has a live grant from the old opt-in. */
+/** Agree screen (P3, M6): shown only while the student has a live grant from the old opt-in. */
 export function StopSharingCard() {
   const [pending, setPending] = useState(false);
   const [stopped, setStopped] = useState(false);

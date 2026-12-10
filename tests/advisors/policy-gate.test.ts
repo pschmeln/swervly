@@ -126,8 +126,8 @@ describe("the old opt-in route", () => {
     expect(mocks.selects.count).toBe(1); // the users row; the db mock has no insert or update at all
   });
 
-  it("the message points to Stop sharing", () => {
-    expect(GRANT_CLOSED_MESSAGE).toBe("This setting no longer exists. To stop sharing from an old opt-in, use Stop sharing in Settings.");
+  it("the message is exactly the approved wording", () => {
+    expect(GRANT_CLOSED_MESSAGE).toBe("This setting no longer exists.");
   });
 });
 

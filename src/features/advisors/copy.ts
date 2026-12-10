@@ -7,4 +7,4 @@ export const APPROVED = "You're approved as an advisor for this school.";
 export const REVOKED = "Your advisor access isn't active. Email support@swervly.com if you think this is a mistake.";
 
 /** /api/advisors/grant since privacy v5 (P5): the old opt-in toggle is gone. */
-export const GRANT_CLOSED_MESSAGE = "This setting no longer exists. To stop sharing from an old opt-in, use Stop sharing in Settings.";
+export const GRANT_CLOSED_MESSAGE = "This setting no longer exists.";
