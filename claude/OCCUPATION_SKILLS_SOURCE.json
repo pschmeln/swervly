@@ -1,0 +1,88 @@
+{
+  "release": "31.0",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "O*NET Database, USDOL/ETA. Swervly filters and maps source ratings; USDOL/ETA has not approved or endorsed these modifications.",
+  "sources": [
+    {
+      "file": "essential_skills.csv",
+      "bytes": 2328135,
+      "sha256": "68c4d31d8c55077238395dca40cc4e6d32e6a608b5474bb8264b1f98ae415bd7",
+      "url": "https://www.onetcenter.org/dl_files/database/db_31_0_csv/essential_skills.csv"
+    },
+    {
+      "file": "transferable_skills.csv",
+      "bytes": 6081245,
+      "sha256": "f17d0419e818a3bf2f55076510c76c4aef01cc8f5aee2670d2f44f6f44ac60f7",
+      "url": "https://www.onetcenter.org/dl_files/database/db_31_0_csv/transferable_skills.csv"
+    },
+    {
+      "file": "knowledge.csv",
+      "bytes": 8013560,
+      "sha256": "88092e17d16096cdebe292fee4389deb460edda24ae8b4637212c69c71562f55",
+      "url": "https://www.onetcenter.org/dl_files/database/db_31_0_csv/knowledge.csv"
+    },
+    {
+      "file": "content_model_reference.csv",
+      "bytes": 235856,
+      "sha256": "370033744006dbd5df048431d42a402f6741a00a229b6d0f4e4f4249b6399c04",
+      "url": "https://www.onetcenter.org/dl_files/database/db_31_0_csv/content_model_reference.csv"
+    }
+  ],
+  "occupations": 124,
+  "belowMinimum": [
+    {
+      "onetCode": "13-2051.00",
+      "count": 0
+    },
+    {
+      "onetCode": "13-2054.00",
+      "count": 0
+    },
+    {
+      "onetCode": "15-1251.00",
+      "count": 7
+    },
+    {
+      "onetCode": "17-3013.00",
+      "count": 5
+    },
+    {
+      "onetCode": "17-3025.00",
+      "count": 7
+    },
+    {
+      "onetCode": "19-4042.00",
+      "count": 6
+    },
+    {
+      "onetCode": "19-4044.00",
+      "count": 0
+    },
+    {
+      "onetCode": "19-4099.01",
+      "count": 7
+    },
+    {
+      "onetCode": "29-2012.00",
+      "count": 6
+    },
+    {
+      "onetCode": "43-3031.00",
+      "count": 3
+    },
+    {
+      "onetCode": "51-4061.00",
+      "count": 7
+    },
+    {
+      "onetCode": "51-4062.00",
+      "count": 5
+    },
+    {
+      "onetCode": "51-6092.00",
+      "count": 5
+    }
+  ],
+  "founderSignoff": "pending",
+  "generatedSha256": "70a531462c9d735db5fe44608d3ed1fafffbfb56aa19fb4b84ce72439f0d4ea3"
+}
