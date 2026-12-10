@@ -35,8 +35,9 @@ export const POLICY_CHANGES: Record<number, readonly string[]> = {
   ],
   5: [
     "If your school uses Swervly, your school's co-op advisors may be given access to everything in your Swervly account, including your profile, personality quiz results, direction, skill ratings, projects and check-ins, your chats with the project helper, and your co-op reviews, with your name. Other students still see your co-op reviews anonymously.",
-    "Two things are different. Anonymous co-op feedback reaches your advisors without your name unless you choose to show it, and only after at least three students have sent feedback about the same employer. Feedback you send to Swervly is seen only by the Swervly team.",
-    "Advisors may be able to ask Swervly's AI assistant questions about their students' data. Swervly uses your personality results and skill ratings to personalize your projects, and sends the information AI features need to AI model providers through OpenRouter.",
+    "Two things are different. Anonymous co-op feedback, when it is available, will reach your advisors without your name unless you choose to show it, and only after at least three students have sent feedback about the same employer. Feedback you send to Swervly is seen only by the Swervly team.",
+    "When they are available, advisors will be able to ask Swervly's AI assistant questions about their students' data, and Swervly will use your personality results and skill ratings to personalize your projects. Features that use AI will send the information they need to AI model providers through OpenRouter.",
+    "Swervly names its error monitoring (Sentry) and product analytics (PostHog) providers and what they receive.",
     "There are now Terms of Use, and agreeing to them and to this policy is required to use Swervly. If you don't agree, you can still download your data or delete your account.",
   ],
 };

@@ -10,7 +10,7 @@ import type { User } from "@/db/schema";
  * delete only), and copy that stays true before full advisor access (P5) and the lawyer's review.
  */
 
-const mocks = vi.hoisted(() => ({ user: { current: null as unknown } }));
+const mocks = vi.hoisted(() => ({ user: { current: null as unknown }, liveGrant: { current: false } }));
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string): never => {
@@ -20,6 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@clerk/nextjs", () => ({ useClerk: () => ({ signOut: async () => undefined }) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user.current }));
+vi.mock("@/features/advisors/access", () => ({ hasLiveAdvisorGrant: async () => mocks.liveGrant.current }));
 
 const { default: PrivacyUpdatePage } = await import("@/app/privacy-update/page");
 const { default: PrivacyPage } = await import("@/app/privacy/page");
@@ -29,6 +30,7 @@ const { needsPolicyAgreement, PRIVACY_POLICY_VERSION } = await import("@/feature
 const { ADVISOR_ACCESS_LINE, TERMS_CONSENT_LABEL } = await import("@/features/privacy/terms-copy");
 const { AdvisorSharing, NO_VIEWS } = await import("@/features/advisors/components/advisor-sharing");
 const { ADVISOR_SCOPE } = await import("@/features/advisors/consent");
+const { AdvisorRequestForm } = await import("@/features/advisors/components/advisor-request-form");
 const { ADVISOR_VISIBILITY_NOTICE } = await import("@/features/advisors/notice");
 const { ReviewForm } = await import("@/features/review/components/review-form");
 const { OnboardingFlow } = await import("@/features/profile/components/onboarding-flow");
@@ -57,6 +59,23 @@ async function renderAgreeScreen(): Promise<string> {
 }
 
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]!);
+
+/** Drops // and /* *\/ comments, so an apiUser() mentioned in a comment doesn't count. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
+/** Each exported HTTP handler in a route file, with the code that belongs to it. */
+function handlers(source: string): { method: string; body: string }[] {
+  const code = stripComments(source);
+  const starts = [...code.matchAll(/export\s+(?:const|async\s+function|function)\s+(GET|POST|PUT|PATCH|DELETE)\b/g)];
+  return starts.map((match, index) => ({
+    method: match[1]!,
+    body: code.slice(match.index, index + 1 < starts.length ? starts[index + 1]!.index : code.length),
+  }));
+}
+const AUTH_CALL = /\bawait\s+api(Onboarded)?User\(/;
+const unauthenticated = (source: string) => handlers(source).filter((handler) => !AUTH_CALL.test(handler.body)).map((handler) => handler.method);
 
 describe("required acceptance (L5)", () => {
   beforeEach(() => {
@@ -89,14 +108,35 @@ describe("required acceptance (L5)", () => {
     );
   });
 
-  it("gates every API route through apiUser, and only agree, /api/me, export and delete let v4 through", () => {
+  it("gates every API handler through apiUser, and only agree, /api/me, export, delete and stop-sharing let v4 through", () => {
     const routes = files(path.join(root, "src/app/api"), "route.ts");
     expect(routes.length).toBeGreaterThan(20);
-    for (const file of routes) expect(readFileSync(file, "utf8"), rel(file)).toMatch(/\bapi(Onboarded)?User\(/);
-    const exempt = routes.filter((file) => readFileSync(file, "utf8").includes("allowOutdatedPolicy")).map(rel).sort();
+    for (const file of routes) {
+      const source = readFileSync(file, "utf8");
+      expect(handlers(source).length, rel(file)).toBeGreaterThan(0);
+      expect(unauthenticated(source), rel(file)).toEqual([]);
+    }
+    const exempt = routes.filter((file) => stripComments(readFileSync(file, "utf8")).includes("allowOutdatedPolicy")).map(rel).sort();
     expect(exempt).toEqual(
-      ["src/app/api/account/export/route.ts", "src/app/api/account/route.ts", "src/app/api/me/route.ts", "src/app/api/privacy/agree/route.ts"].sort(),
+      [
+        "src/app/api/account/export/route.ts",
+        "src/app/api/account/route.ts",
+        "src/app/api/advisors/stop-sharing/route.ts",
+        "src/app/api/me/route.ts",
+        "src/app/api/privacy/agree/route.ts",
+      ].sort(),
     );
+  });
+
+  it("the route check catches the two regressions from the Grok review", () => {
+    // apiUser() only in a comment.
+    expect(unauthenticated(`// const user = await apiUser();\nexport const POST = handle(async () => ok({}));`)).toEqual(["POST"]);
+    expect(unauthenticated(`/* await apiUser() */\nexport const GET = handle(async () => ok({}));`)).toEqual(["GET"]);
+    // One handler of several without auth.
+    const twoHandlers = `export const GET = handle(async () => { const user = await apiUser(); return ok(user); });
+export const POST = handle(async (req) => ok(await save(req)));`;
+    expect(unauthenticated(twoHandlers)).toEqual(["POST"]);
+    expect(unauthenticated(`export async function DELETE() { const user = await apiOnboardedUser(); return ok(user); }`)).toEqual([]);
   });
 
   it("the agree screen offers only agreeing, the two documents, download and delete", async () => {
@@ -108,6 +148,22 @@ describe("required acceptance (L5)", () => {
     for (const line of POLICY_CHANGES[5]!) expect(html).toContain(line.replace(/'/g, "&#x27;"));
     // No way into the app without agreeing.
     expect(new Set(hrefs(html))).toEqual(new Set(["/privacy", "/terms", "mailto:support@swervly.com", "/api/account/export"]));
+  });
+
+  it("offers 'Stop sharing with advisors' only while the student has a live grant from the old opt-in", async () => {
+    mocks.liveGrant.current = false;
+    expect(await renderAgreeScreen()).not.toContain("Stop sharing with advisors");
+    mocks.liveGrant.current = true;
+    const html = await renderAgreeScreen();
+    expect(html).toContain("Stop sharing with advisors");
+    expect(new Set(hrefs(html))).toEqual(new Set(["/privacy", "/terms", "mailto:support@swervly.com", "/api/account/export"]));
+    mocks.liveGrant.current = false;
+  });
+
+  it("says the download is a copy of the account data, not everything", async () => {
+    const html = await renderAgreeScreen();
+    expect(html).toContain("download a copy of your");
+    expect(html).not.toContain("everything Swervly");
   });
 
   it("sends a student who already agreed to v5 Home", async () => {
@@ -170,6 +226,37 @@ describe("v5 copy stays true before P5 and the lawyer", () => {
     expect(privacy).toContain('href="/terms"');
   });
 
+  it("puts features that aren't built yet in the future: AI projects, personalization, the threshold, the assistant", () => {
+    const { privacy, terms, changes } = surfaces();
+    for (const [name, html] of Object.entries({ privacy, terms, changes })) {
+      expect(html, name).toMatch(/when (it is|they are) available/i);
+      expect(html, name).not.toMatch(/Swervly uses your personality/);
+      expect(html, name).not.toMatch(/Anonymous co-op feedback(<\/strong>)? reaches/);
+      expect(html, name).not.toMatch(/Some features use AI models, through OpenRouter/);
+    }
+    expect(privacy).toContain("Swervly will use your");
+    expect(privacy).toContain("advisors will be able to ask");
+  });
+
+  it("names error monitoring and analytics providers and what they receive", () => {
+    const { privacy } = surfaces();
+    expect(privacy).toContain("Sentry, for error monitoring");
+    expect(privacy).toContain("PostHog, for");
+    expect(privacy).toContain("internal account number");
+  });
+
+  it("tells someone who declines that they can still leave from the update screen", () => {
+    expect(surfaces().terms).toContain("or on the update screen");
+  });
+
+  it("the advisor request form asks to agree to both documents", () => {
+    const html = renderToStaticMarkup(<AdvisorRequestForm schoolName="University of Cincinnati" needsPrivacy />);
+    expect(html).toContain(TERMS_CONSENT_LABEL);
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('href="/terms"');
+    expect(html).not.toContain("who share their details");
+  });
+
   it("sign-up asks to agree to both documents and shows the advisor line", () => {
     const { signUp } = surfaces();
     expect(signUp).toContain(TERMS_CONSENT_LABEL);
@@ -203,7 +290,8 @@ describe("v5 copy stays true before P5 and the lawyer", () => {
     expect(ADVISOR_SCOPE).toBe("All fields, except the author of anonymous co-op feedback and service feedback.");
   });
 
-  it("the co-op review form shows the advisor notice", () => {
+  it("the co-op review form shows the advisor notice, in 'may be given access' wording", () => {
+    expect(ADVISOR_VISIBILITY_NOTICE).toBe("Your co-op advisor may be given access to this.");
     expect(renderToStaticMarkup(<ReviewForm mode="create" />)).toContain(ADVISOR_VISIBILITY_NOTICE);
   });
 });

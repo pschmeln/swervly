@@ -110,15 +110,16 @@ export default function PrivacyPage() {
             locations come from U.S. Census Bureau public data.
           </p>
           <p>
-            Swervly uses your personality results and skill ratings to
-            personalize your projects. Your personality changes the style of a
-            project, not how much it asks of you or the skills it targets. Some
-            features use AI models. When you use one, Swervly sends the
+            When project suggestions are available, Swervly will use your
+            personality results and skill ratings to personalize your projects.
+            Your personality will change the style of a project, not how much it
+            asks of you or the skills it targets. When features that use AI
+            models are available and you use one, Swervly will send the
             information that feature needs to AI model providers through
-            OpenRouter, and asks only for providers that do not keep it or use it
-            to train their models. Swervly never sends your password or sign-in
-            details to an AI model. What an AI writes can be wrong, so check it
-            before you rely on it.
+            OpenRouter, and will ask only for providers that do not keep it or
+            use it to train their models. Swervly will never send your password
+            or sign-in details to an AI model. What an AI writes can be wrong, so
+            check it before you rely on it.
           </p>
         </section>
 
@@ -137,18 +138,19 @@ export default function PrivacyPage() {
           </p>
           <p>
             Two things are different.{" "}
-            <strong className="font-semibold text-neutral-900">Anonymous co-op feedback</strong>{" "}
-            reaches your advisors without your name unless you choose to show
-            it, and only after at least three students have sent feedback about
-            the same employer. Details you write could still identify you.{" "}
+            <strong className="font-semibold text-neutral-900">Anonymous co-op feedback</strong>,{" "}
+            when it is available, will reach your advisors without your name
+            unless you choose to show it, and only after at least three students
+            have sent feedback about the same employer. Details you write could
+            still identify you.{" "}
             <strong className="font-semibold text-neutral-900">Feedback you send to Swervly</strong>{" "}
             is seen only by the Swervly team.
           </p>
           <p>
-            Advisors may be able to ask Swervly&apos;s AI assistant questions
-            about their students&apos; data. The assistant can read only what
-            those advisors may be given access to, and never who wrote anonymous
-            co-op feedback.
+            When it is available, advisors will be able to ask Swervly&apos;s AI
+            assistant questions about their students&apos; data. The assistant
+            will read only what those advisors may be given access to, and never
+            who wrote anonymous co-op feedback.
           </p>
           <p>
             Today, approved advisors see totals for students who signed up with
@@ -218,7 +220,16 @@ export default function PrivacyPage() {
             service and approve new companies and skills in a review queue. A
             company or skill you add stays private to you until a founder
             approves it. The sign-in, hosting, and database services that run
-            Swervly process this information to provide the service.
+            Swervly process this information to provide the service. Swervly
+            also uses two more service providers. Sentry, for error monitoring,
+            receives reports when something breaks: your internal account
+            number, the page or feature that failed and technical details.
+            What you sent in the request is removed, and email addresses are
+            scrubbed out before a report leaves Swervly. PostHog, for
+            product analytics, receives your internal account number and a few
+            events (signing up, finishing the quiz, saving a review and viewing
+            Direction). Swervly doesn&apos;t send either of them your email, pay,
+            reviews or other text you write.
           </p>
         </section>
 

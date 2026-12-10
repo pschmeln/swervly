@@ -47,9 +47,9 @@ export default function TermsPage() {
           <h2 className="text-lg font-semibold text-neutral-900">Your school&apos;s advisors</h2>
           <p>
             If your school uses Swervly, your school&apos;s co-op advisors may be given access to everything in your
-            Swervly account, with your name, as the Privacy Policy describes. Anonymous co-op feedback reaches them
-            without your name unless you choose to show it, and only after at least three students have sent
-            feedback about the same employer. Feedback you send to Swervly is seen only by the Swervly team. For
+            Swervly account, with your name, as the Privacy Policy describes. When anonymous co-op feedback is
+            available, it will reach them without your name unless you choose to show it, and only after at least
+            three students have sent feedback about the same employer. Feedback you send to Swervly is seen only by the Swervly team. For
             urgent or safety issues at a co-op, contact your school&apos;s co-op office directly.
           </p>
         </section>
@@ -57,9 +57,10 @@ export default function TermsPage() {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold text-neutral-900">AI features</h2>
           <p>
-            Some features use AI models, through OpenRouter, to suggest projects, adjust schedules, coach you and
-            write resume bullet points. What an AI writes can be wrong or incomplete. Check it before you rely on
-            it, and only put on a resume what you actually did. AI features have usage limits.
+            When they are available, some features will use AI models, through OpenRouter, to suggest projects,
+            adjust schedules, coach you and write resume bullet points. What an AI writes can be wrong or
+            incomplete. Check it before you rely on
+            it, and only put on a resume what you actually did. AI features will have usage limits.
           </p>
         </section>
 
@@ -89,7 +90,8 @@ export default function TermsPage() {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold text-neutral-900">Leaving</h2>
           <p>
-            You can download your data and delete your account at any time in Settings. Questions go to{" "}
+            You can download your data and delete your account at any time in Settings, or on the update screen
+            when we ask you to agree to new terms. Questions go to{" "}
             <a className={linkClass} href="mailto:support@swervly.com">
               support@swervly.com
             </a>
