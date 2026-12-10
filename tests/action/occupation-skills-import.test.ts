@@ -129,3 +129,92 @@ describe("source integrity boundaries", () => {
     expect(() => buildOccupationSkills([ME], { essentialSkills: conflict, transferableSkills: HEADER, knowledge: HEADER })).toThrow("Conflicting");
   });
 });
+
+describe("independent review regressions", () => {
+  const files = (rows: string[], extra: Partial<typeof FILES> = {}) => ({
+    essentialSkills: [HEADER, ...rows].join("\n"), transferableSkills: HEADER, knowledge: HEADER, ...extra,
+  });
+  it("requires Not Relevant even if every row otherwise looks valid", () => {
+    const csv = [HEADER, ...pair(ME, "x", "Math", 4, 3)].join("\n").split("\n").map(line => line.split(",").filter((_, i) => i !== 12).join(",")).join("\n");
+    expect(() => buildOccupationSkills([ME], files([], { essentialSkills: csv }))).toThrow("Not Relevant");
+  });
+  it("rejects malformed CSV and blank identifiers or names", () => {
+    for (const csv of ['Element ID,Element Name\nx,"unterminated', HEADER + "\nx,y", HEADER + '\nx,"bad"tail']) {
+      expect(() => buildOccupationSkills([ME], files([], { essentialSkills: csv }))).toThrow();
+    }
+    for (const [id, name] of [[" ", "Math"], ["x", " "]]) {
+      expect(() => buildOccupationSkills([ME], files(pair(ME, id, name, 4, 3)))).toThrow(/blank/i);
+    }
+  });
+  it("trims field boundaries consistently without changing source measurements or interior text", () => {
+    const csv = [HEADER, ...pair(ME, "x", "Math  skills", 4.25, 3.75)].map(line => line.split(",").map(value => " " + value + " ").join(",")).join("\n");
+    const result = buildOccupationSkills([" " + ME + " "], files([], { essentialSkills: csv }));
+    expect(result.lists[0].skills[0]).toMatchObject({ id: "onet:x", name: "Math  skills", onetImportance: 4.25, onetLevel: 3.75 });
+  });
+  it("skips nonnumeric and suppressed measurements, including whitespace around flags", () => {
+    for (const bad of ["NaN", "Infinity", "nope", " "]) {
+      const input = files([row(ME, "x", "Math", "IM", 4), row(ME, "x", "Math", "LV", 3).replace(",3.00,", "," + bad + ",")]);
+      expect(buildOccupationSkills([ME], input).lists[0].skills).toEqual([]);
+    }
+    for (const flags of [[" Y ", ""], ["N", " Y "]]) {
+      expect(buildOccupationSkills([ME], files([row(ME, "x", "Math", "IM", 4), row(ME, "x", "Math", "LV", 3, flags[0], flags[1])])).lists[0].skills).toEqual([]);
+    }
+  });
+  it("accepts equal-value duplicate IDs without duplicating skills", () => {
+    const rows = pair(ME, "x", "Math", 4, 3);
+    expect(buildOccupationSkills([ME], files([...rows, ...rows], { transferableSkills: [HEADER, ...rows].join("\n") })).lists[0].skills).toHaveLength(1);
+  });
+  it("rejects name conflicts across rows, files and occupations, even filtered records", () => {
+    const original = pair(ME, "x", "Math", 4, 3);
+    for (const extra of [
+      files([...original, row(ME, "x", "Other", "IM", 4)]),
+      files(original, { transferableSkills: [HEADER, ...pair(ME, "x", "Other", 4, 3)].join("\n") }),
+      files([...original, row("other", "x", "Other", "IM", 4, "Y")]),
+    ]) expect(() => buildOccupationSkills([ME], extra)).toThrow(/Conflicting.*name/);
+  });
+  it("rejects kind conflicts rather than choosing a file", () => {
+    expect(() => buildOccupationSkills([ME], files(pair(ME, "x", "Math", 4, 3), {
+      knowledge: [HEADER, ...pair("other", "x", "Math", 4, 3)].join("\n"),
+    }))).toThrow(/Conflicting.*kind/);
+  });
+  it("checks content names and descriptions, allowing only identical duplicates", () => {
+    const rows = pair(ME, "x", "Math", 4, 3);
+    const content = "Element ID,Element Name,Description\nx,Math,First\n";
+    expect(buildOccupationSkills([ME], files(rows, { contentModel: content + "x,Math,First" })).lists[0].skills[0].description).toBe("First");
+    for (const duplicate of ["x,Math,Second", "x,Other,First", "x,Math,"]) {
+      expect(() => buildOccupationSkills([ME], files(rows, { contentModel: content + duplicate }))).toThrow(/Conflicting/);
+    }
+    expect(() => buildOccupationSkills([ME], files(rows, { contentModel: "Element ID,Element Name,Description\nx,Other,First" }))).toThrow(/Conflicting.*name/);
+  });
+  it("uses fixed UTF-16 name ordering then ID for exact ties, independent of row order", () => {
+    const rows = [...pair(ME, "z", "Same", 4, 3), ...pair(ME, "a", "Same", 4, 3), ...pair(ME, "u", "Ä", 4, 3)];
+    const a = buildOccupationSkills([ME], files(rows));
+    const b = buildOccupationSkills([ME], files([...rows].reverse()));
+    expect(a).toEqual(b);
+    expect(a.lists[0].skills.map(s => s.id)).toEqual(["onet:a", "onet:z", "onet:u"]);
+    expect(renderSkillsReview(a.lists, new Map(), a.tooFew, "31.0")).toBe(renderSkillsReview(b.lists, new Map(), b.tooFew, "31.0"));
+    expect(renderSkillsReview(a.lists, new Map(), a.tooFew, "31.0")).toContain(ME + " (3)");
+  });
+  it("rendering also rejects conflicting metadata across occupation lists", () => {
+    const a = buildOccupationSkills([ME], files(pair(ME, "x", "Math", 4, 3))).lists[0];
+    for (const change of [{ name: "Other" }, { kind: "knowledge" as const }, { description: "Other" }]) {
+      const lists = [a, { onetCode: "other", skills: [{ ...a.skills[0], ...change }] }];
+      expect(() => renderOccupationSkillsModule(lists, "31.0")).toThrow(/Conflicting/);
+      expect(() => renderSkillsReview(lists, new Map(), [], "31.0")).toThrow(/Conflicting/);
+    }
+  });
+});
+
+it("preserves quoted CSV punctuation, multiline descriptions and equal measurements", () => {
+  const rows = pair(ME, "x", '"Math, ""exact"""', 4.25, 3.75);
+  const files = { essentialSkills: [HEADER, ...rows, ...rows].join("\r\n"), transferableSkills: HEADER, knowledge: HEADER,
+    contentModel: 'Element ID,Element Name,Description\r\nx,"Math, ""exact""","First line\nsecond line"' };
+  const result = buildOccupationSkills([ME], files);
+  expect(result.lists[0].skills[0]).toMatchObject({ name: 'Math, "exact"', description: "First line\nsecond line", onetImportance: 4.25, onetLevel: 3.75 });
+});
+
+it("rejects duplicate headers and a provided empty content model", () => {
+  const files = { essentialSkills: HEADER, transferableSkills: HEADER, knowledge: HEADER };
+  expect(() => buildOccupationSkills([ME], { ...files, essentialSkills: HEADER + ",Element ID" })).toThrow(/Duplicate/);
+  expect(() => buildOccupationSkills([ME], { ...files, contentModel: "" })).toThrow(/Empty/);
+});

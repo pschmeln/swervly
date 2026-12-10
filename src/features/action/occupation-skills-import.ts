@@ -9,12 +9,12 @@
  *   are left out (the review doc says so).
  * - An item is kept when O*NET's Importance (IM, 1–5) for the occupation is at least 3.5, its
  *   rating isn't suppressed, and it has a usable Level (LV) that isn't marked Not Relevant.
- * - Each occupation keeps at most 15 items: highest Importance first, then highest Level, then name.
+ * - Each occupation keeps at most 15 items: highest Importance first, then highest Level, then UTF-16 name and id.
  * - importance is the IM value rounded to a whole number (1–5).
  * - targetLevel converts O*NET's 0–7 Level: 0–1.4 → 1, 1.5–2.9 → 2, 3–4.4 → 3, 4.5–5.9 → 4, 6+ → 5.
- * - Names and descriptions are verbatim O*NET; the founder review may clean them by hand afterwards.
+ * - Names and descriptions preserve O*NET text with field-boundary whitespace trimmed; the founder review may clean them by hand afterwards.
  */
-import { csvRecords } from "@/features/atlas/onet-import";
+import { parseCsv } from "@/features/atlas/onet-import";
 
 export const MIN_IMPORTANCE = 3.5;
 export const MAX_SKILLS_PER_OCCUPATION = 15;
@@ -91,9 +91,57 @@ export function targetLevelFromOnet(level: number): number {
 
 type Rating = { name: string; im?: number; lv?: number; kind: "skill" | "knowledge" };
 
-function collect(text: string, kind: "skill" | "knowledge", wanted: ReadonlySet<string>, into: Map<string, Map<string, Rating>>) {
-  for (const record of csvRecords(text, [CODE, "Element ID", "Element Name", "Scale ID", "Data Value", "Recommend Suppress"])) {
+// Fixed UTF-16 code-unit order, independent of host locale or ICU version.
+const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+type Metadata = { name?: string; kind?: "skill" | "knowledge"; description?: string };
+
+function metadata(into: Map<string, Metadata>, id: string, incoming: Metadata) {
+  if (!id) throw new Error("Blank O*NET Element ID");
+  const previous = into.get(id) ?? {};
+  for (const key of ["name", "kind", "description"] as const) {
+    if (incoming[key] !== undefined && previous[key] !== undefined && incoming[key] !== previous[key]) {
+      throw new Error(`Conflicting O*NET ${key}: ${id}`);
+    }
+  }
+  into.set(id, { ...previous, ...incoming });
+}
+
+/** Strict CSV structure around the shared parser; trim boundaries, never normalize source text. */
+function records(text: string, required: string[]): Record<string, string>[] {
+  const input = text.replace(/^\uFEFF/, "");
+  let state: "start" | "plain" | "quoted" | "closed" = "start";
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (state === "quoted") {
+      if (char === '"') {
+        if (input[i + 1] === '"') i++;
+        else state = "closed";
+      }
+    } else if (char === "," || char === "\n" || char === "\r") state = "start";
+    else if (char === '"' && state === "start") state = "quoted";
+    else if (char === '"' || state === "closed") throw new Error("Malformed O*NET CSV quoting");
+    else state = "plain";
+  }
+  if (state === "quoted") throw new Error("Malformed O*NET CSV: unterminated quote");
+  const [rawHeader, ...body] = parseCsv(input);
+  if (!rawHeader) throw new Error("Empty O*NET CSV");
+  const header = rawHeader.map(value => value.trim());
+  if (new Set(header).size !== header.length) throw new Error("Duplicate O*NET CSV column");
+  for (const column of required) if (!header.includes(column)) throw new Error(`Missing O*NET column: ${column}`);
+  return body.map(cells => {
+    if (cells.length !== header.length) throw new Error("Malformed O*NET CSV row width");
+    return Object.fromEntries(header.map((key, i) => [key, cells[i].trim()]));
+  });
+}
+
+function collect(text: string, kind: "skill" | "knowledge", wanted: ReadonlySet<string>, into: Map<string, Map<string, Rating>>, shared: Map<string, Metadata>) {
+  for (const record of records(text, [CODE, "Element ID", "Element Name", "Scale ID", "Data Value", "Recommend Suppress", "Not Relevant"])) {
     const code = record[CODE];
+    const id = record["Element ID"];
+    const name = record["Element Name"];
+    if (!name) throw new Error("Blank O*NET Element Name");
+    // Check metadata even for unselected/suppressed rows: one id has one meaning globally.
+    metadata(shared, id, { name, kind });
     if (!wanted.has(code)) continue;
     const scale = record["Scale ID"];
     if (scale !== "IM" && scale !== "LV") continue;
@@ -102,7 +150,6 @@ function collect(text: string, kind: "skill" | "knowledge", wanted: ReadonlySet<
     const value = Number(record["Data Value"]);
     if (!record["Data Value"].trim() || !Number.isFinite(value) || value < (scale === "IM" ? 1 : 0) || value > (scale === "IM" ? 5 : 7)) continue;
     const byElement = into.get(code) ?? new Map<string, Rating>();
-    const id = record["Element ID"].trim();
     const rating = byElement.get(id) ?? { name: record["Element Name"].trim(), kind };
     const previous = scale === "IM" ? rating.im : rating.lv;
     if (previous !== undefined && previous !== value) throw new Error(`Conflicting O*NET rating: ${code} / ${id} / ${scale}`);
@@ -113,12 +160,13 @@ function collect(text: string, kind: "skill" | "knowledge", wanted: ReadonlySet<
   }
 }
 
-function descriptions(text: string | undefined): Map<string, string> {
+function descriptions(text: string | undefined, shared: Map<string, Metadata>): Map<string, string> {
   const result = new Map<string, string>();
-  if (!text) return result;
-  for (const record of csvRecords(text, ["Element ID", "Description"])) {
-    const description = record.Description.trim();
-    if (description) result.set(record["Element ID"].trim(), description);
+  if (text === undefined) return result;
+  for (const record of records(text, ["Element ID", "Element Name", "Description"])) {
+    if (!record["Element Name"]) throw new Error("Blank O*NET Element Name");
+    metadata(shared, record["Element ID"], { name: record["Element Name"], description: record.Description });
+    result.set(record["Element ID"], record.Description);
   }
   return result;
 }
@@ -127,12 +175,13 @@ export function buildOccupationSkills(
   codes: readonly string[],
   files: OccupationSkillFiles,
 ): { lists: OccupationSkillList[]; tooFew: { onetCode: string; count: number }[] } {
-  const wanted = new Set(codes);
+  const wanted = new Set(codes.map(code => code.trim()));
   const ratings = new Map<string, Map<string, Rating>>();
-  collect(files.essentialSkills, "skill", wanted, ratings);
-  collect(files.transferableSkills, "skill", wanted, ratings);
-  collect(files.knowledge, "knowledge", wanted, ratings);
-  const describe = descriptions(files.contentModel);
+  const shared = new Map<string, Metadata>();
+  collect(files.essentialSkills, "skill", wanted, ratings, shared);
+  collect(files.transferableSkills, "skill", wanted, ratings, shared);
+  collect(files.knowledge, "knowledge", wanted, ratings, shared);
+  const describe = descriptions(files.contentModel, shared);
 
   const lists: OccupationSkillList[] = [];
   const tooFew: { onetCode: string; count: number }[] = [];
@@ -156,7 +205,7 @@ export function buildOccupationSkills(
       })
       .sort(
         (left, right) =>
-          right.onetImportance - left.onetImportance || right.onetLevel - left.onetLevel || left.name.localeCompare(right.name),
+          right.onetImportance - left.onetImportance || right.onetLevel - left.onetLevel || compare(left.name, right.name) || compare(left.id, right.id),
       )
       .slice(0, MAX_SKILLS_PER_OCCUPATION);
     if (skills.length < MIN_SKILLS_PER_OCCUPATION) tooFew.push({ onetCode: code, count: skills.length });
@@ -173,9 +222,13 @@ const json = (value: unknown) => JSON.stringify(value);
  */
 export function renderOccupationSkillsModule(lists: readonly OccupationSkillList[], release: string): string {
   const skills = new Map<string, ImportedSkill>();
-  for (const list of lists) for (const skill of list.skills) if (!skills.has(skill.id)) skills.set(skill.id, skill);
+  const shared = new Map<string, Metadata>();
+  for (const list of lists) for (const skill of list.skills) {
+    metadata(shared, skill.id, { name: skill.name, kind: skill.kind, description: skill.description });
+    skills.set(skill.id, skill);
+  }
   const skillBody = [...skills.values()]
-    .sort((left, right) => left.id.localeCompare(right.id, "en", { numeric: true }))
+    .sort((left, right) => compare(left.id, right.id))
     .map((skill) => `  ${json(skill.id)}: { name: ${json(skill.name)}, family: ${json(skill.family)}, description: ${json(skill.description)} },`)
     .join("\n");
   const occupationBody = lists
@@ -214,6 +267,10 @@ export function renderSkillsReview(
   tooFew: readonly { onetCode: string; count: number }[],
   release: string,
 ): string {
+  const shared = new Map<string, Metadata>();
+  for (const list of lists) for (const skill of list.skills) {
+    metadata(shared, skill.id, { name: skill.name, kind: skill.kind, description: skill.description });
+  }
   const lines = [
     "# Skills review (plan Z1)",
     "",
