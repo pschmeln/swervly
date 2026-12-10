@@ -19,7 +19,7 @@ import {
  */
 
 type MemoryRow = Record<string, unknown>;
-type MemoryTable = "users" | "employers" | "rotations" | "reviews" | "schools" | "school_domains" | "coop_feedback";
+type MemoryTable = "users" | "employers" | "rotations" | "reviews" | "schools" | "school_domains" | "coop_feedback" | "advisor_accounts";
 type Scope = Record<string, MemoryRow>;
 
 type Part =
@@ -45,6 +45,7 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   schools: [],
   school_domains: [],
   coop_feedback: [],
+  advisor_accounts: [],
 };
 
 function tableRows(name: string): MemoryRow[] {
@@ -352,6 +353,7 @@ export function resetMemory(): void {
   tables.schools = [];
   tables.school_domains = [];
   tables.coop_feedback = [];
+  tables.advisor_accounts = [];
 }
 
 export function seedMemory(table: MemoryTable, rows: readonly object[]): void {

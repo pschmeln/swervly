@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   ANON_THRESHOLD,
+  BATCH_MIN_AUTHORS,
   buildAdvisorFeedback,
+  groupLabel,
   dateBucket,
   latestRelease,
   releasedAnonymous,
@@ -103,6 +105,33 @@ describe("the 3-student threshold", () => {
   });
 });
 
+describe("the group's name (m4)", () => {
+  it("is the employer list's name when there is one, whatever students typed", () => {
+    const rows = [row("a", daysBefore(MONDAY, 3), { employerName: "medtronic inc (my spelling)" })];
+    expect(groupLabel(rows)).toBe("Medtronic");
+  });
+
+  it("is a title-case form of the cleaned-up name otherwise, never one student's spelling", () => {
+    const spellings = ["TINY robotics, LLC", "tiny Robotics", "Tiny Robotics Inc."];
+    const rows = spellings.map((name, index) =>
+      row(`s${index}`, daysBefore(MONDAY, 10), { employerId: null, employerListName: null, employerName: name }),
+    );
+    for (const order of [rows, [...rows].reverse(), [rows[1], rows[2], rows[0]]]) {
+      const view = buildAdvisorFeedback(order, NOW);
+      expect(view.groups.map((group) => group.employerName)).toEqual(["Tiny Robotics"]);
+    }
+    for (const name of spellings) expect(JSON.stringify(buildAdvisorFeedback(rows, NOW))).not.toContain(name);
+  });
+
+  it("a waiting row's spelling never shows, even when a signed item makes the group visible", () => {
+    const waiting = row("a", daysBefore(MONDAY, 3), { employerId: null, employerListName: null, employerName: "ACME widgets!!" });
+    const signed = row("b", daysBefore(MONDAY, 3), { employerId: null, employerListName: null, employerName: "Acme Widgets", showName: true, email: "b@mail.uc.edu" });
+    const view = buildAdvisorFeedback([waiting, signed], NOW);
+    expect(view.groups.map((group) => group.employerName)).toEqual(["Acme Widgets"]);
+    expect(JSON.stringify(view)).not.toContain("ACME widgets!!");
+  });
+});
+
 describe("weekly batch release", () => {
   it("items sent after the latest Monday wait for the next release, even with 3 students", () => {
     const rows = ["a", "b", "c"].map((author) => row(author, new Date(MONDAY.getTime() + 60_000)));
@@ -118,13 +147,26 @@ describe("weekly batch release", () => {
     for (let week = 0; week < 20; week += 1) {
       expect(shownIds(rows, new Date(NOW.getTime() + week * WEEK))).not.toContain(lone.id);
     }
-    // A second student writes: both go out together at the next Monday, not before.
-    const partner = row("e", new Date(NOW.getTime() + 20 * WEEK));
-    const withPartner = [...rows, partner];
-    expect(shownIds(withPartner, new Date(NOW.getTime() + 20 * WEEK + DAY))).not.toContain(lone.id);
-    const after = shownIds(withPartner, new Date(latestRelease(new Date(NOW.getTime() + 20 * WEEK)).getTime() + WEEK));
-    expect(after).toContain(lone.id);
-    expect(after).toContain(partner.id);
+    // A second student writes: two students are still not a batch.
+    const later = new Date(NOW.getTime() + 20 * WEEK);
+    const nextMonday = new Date(latestRelease(later).getTime() + WEEK);
+    const partner = row("e", later);
+    expect(shownIds([...rows, partner], nextMonday)).not.toContain(lone.id);
+    // A third student writes in the same week: all three go out together at the next Monday, not before.
+    const third = row("f", later);
+    const withBoth = [...rows, partner, third];
+    expect(shownIds(withBoth, new Date(later.getTime() + DAY))).not.toContain(lone.id);
+    const after = shownIds(withBoth, nextMonday);
+    expect(after).toEqual(expect.arrayContaining([lone.id, partner.id, third.id]));
+  });
+
+  it("every batch needs 3 students, the first and every later one (MAJ2: no 2-student batches)", () => {
+    expect(BATCH_MIN_AUTHORS).toBe(ANON_THRESHOLD);
+    const first = ["a", "b", "c"].map((author) => row(author, daysBefore(MONDAY, 10)));
+    // A victim's lone item plus one more author (say, an advisor's sock-puppet): held.
+    const victim = row("victim", daysBefore(MONDAY, 3));
+    const puppet = row("puppet", daysBefore(MONDAY, 3));
+    expect(shownIds([...first, victim, puppet], NOW)).toEqual(first.map((r) => r.id).sort());
   });
 
   it("two new items from the same student don't form a batch", () => {
@@ -133,7 +175,7 @@ describe("weekly batch release", () => {
     expect(shownIds(rows, NOW)).toEqual(first.map((r) => r.id).sort());
   });
 
-  it("random histories: every weekly change adds items from at least 2 students (3 for the first), never a single one", () => {
+  it("random histories: every weekly change adds items from at least 3 students, never fewer", () => {
     let seed = 42;
     const random = () => {
       seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
@@ -153,7 +195,7 @@ describe("weekly batch release", () => {
         const added = rows.filter((r) => now.has(r.id) && !before.has(r.id));
         if (added.length > 0) {
           const authors = new Set(added.map((r) => r.authorKey)).size;
-          expect(authors).toBeGreaterThanOrEqual(before.size === 0 ? ANON_THRESHOLD : 2);
+          expect(authors).toBeGreaterThanOrEqual(ANON_THRESHOLD);
         }
         for (const id of before) expect(now.has(id)).toBe(true); // nothing released ever disappears without a deletion
         before = now;

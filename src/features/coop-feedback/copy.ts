@@ -27,11 +27,18 @@ export const RELEASE_NOTE =
   "Anonymous feedback reaches advisors in weekly batches, and only once at least three students have sent feedback about the same employer. Feedback with your name shows right away.";
 
 export const SHOW_NAME_LABEL = "Show my name (my school email) to my advisor";
-export const SHOW_NAME_OFF_NOTE = "Advisors may already have seen your email.";
+
+/** "Show my name" can't be unticked: the 409 when a student tries. */
+export const NAME_ALREADY_SHOWN = "Delete it and send a new one.";
+/** Shown where the box would be, in the edit form of an item with the name shown. */
+export const NAME_STAYS = "Your name stays on this feedback.";
+
+/** Advisors and founders can't send feedback (their items could fill a batch around one student). */
+export const ADVISORS_CANT_SEND = "Advisors and Swervly founders can't send co-op feedback.";
 
 export const HIDDEN_BY_ADVISOR = "Hidden by an advisor";
 
-/** An anonymous item advisors can already see: its text and category are locked. */
+/** An anonymous item sent before the latest weekly release: its text and category are locked. */
 export const ALREADY_RELEASED = "Already sent to advisors: delete it and send a new one to change it.";
 
 export const NO_SCHOOL_MESSAGE = "Your school isn't set up on Swervly yet, so there's no advisor to send feedback to.";

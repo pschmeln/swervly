@@ -9,7 +9,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 
 import { AdvisorFeedbackPage } from "@/features/coop-feedback/components/advisor-feedback";
 import { CoopFeedbackForm, FeedbackWarning } from "@/features/coop-feedback/components/coop-feedback-form";
-import { MyCoopFeedback } from "@/features/coop-feedback/components/my-coop-feedback";
+import { MyCoopFeedback, ShowNameControl } from "@/features/coop-feedback/components/my-coop-feedback";
 import { coopOfficeFor, UC_COOP_OFFICE_URL } from "@/features/coop-feedback/copy";
 import { RotationCard } from "@/features/review/components/rotation-card";
 
@@ -108,5 +108,27 @@ describe("ways to reach the form", () => {
   it("the co-op review form and Settings link to the form", () => {
     expect(readFileSync("src/features/review/components/review-form.tsx", "utf8")).toMatch(/ROUTES\.coopFeedback[\s\S]{0,200}Send anonymous feedback/);
     expect(readFileSync("src/app/(app)/settings/page.tsx", "utf8")).toContain("href={ROUTES.coopFeedback}");
+  });
+});
+
+describe("'show my name' only goes one way in the edit form (MAJ3)", () => {
+  const base = { id: "s", employerName: "Medtronic", category: "workload" as const, body: "Text", hidden: false, locked: false, sentLabel: "Sent October 2026" };
+
+  it("an item with the name shown has no box to untick, only how to undo it", () => {
+    const html = renderToStaticMarkup(<ShowNameControl item={{ ...base, showName: true }} checked onChange={() => {}} />);
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).toContain("Your name stays on this feedback. Delete it and send a new one.");
+  });
+
+  it("an anonymous item still offers the box", () => {
+    const html = renderToStaticMarkup(<ShowNameControl item={{ ...base, showName: false }} checked={false} onChange={() => {}} />);
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("Show my name (my school email) to my advisor");
+  });
+
+  it("the old 'Advisors may already have seen your email.' note is gone", () => {
+    const sources = ["src/features/coop-feedback/copy.ts", "src/features/coop-feedback/components/my-coop-feedback.tsx"].map((path) => readFileSync(path, "utf8")).join("\n");
+    expect(sources).not.toContain("SHOW_NAME_OFF_NOTE");
+    expect(sources).not.toContain("Advisors may already have seen your email.");
   });
 });

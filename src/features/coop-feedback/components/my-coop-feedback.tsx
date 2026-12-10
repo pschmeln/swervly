@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Card, Checkbox, ErrorNote, Field, Select, Textarea } from "@/components/ui";
 import { readApiJson } from "@/features/review/components/api-client";
 import { ROUTES } from "@/lib/constants";
-import { ALREADY_RELEASED, CATEGORY_LABELS, HIDDEN_BY_ADVISOR, SHOW_NAME_LABEL, SHOW_NAME_OFF_NOTE } from "../copy";
+import { ALREADY_RELEASED, CATEGORY_LABELS, HIDDEN_BY_ADVISOR, NAME_ALREADY_SHOWN, NAME_STAYS, SHOW_NAME_LABEL } from "../copy";
 import { MAX_BODY, type CoopFeedbackCategory } from "../schemas";
 import { CATEGORY_OPTIONS } from "./coop-feedback-form";
 
@@ -17,10 +17,22 @@ export type OwnFeedbackListItem = {
   body: string;
   showName: boolean;
   hidden: boolean;
-  /** Anonymous and already visible to advisors: only "show my name" and delete are offered. */
+  /** Anonymous and sent before the latest weekly release: only "show my name" and delete are offered. */
   locked: boolean;
   sentLabel: string;
 };
+
+/** "Show my name" only goes one way: once shown, the box is replaced by how to undo it. */
+export function ShowNameControl({ item, checked, onChange }: { item: OwnFeedbackListItem; checked: boolean; onChange: (value: boolean) => void }) {
+  if (item.showName) {
+    return (
+      <p className="text-sm text-neutral-700">
+        {NAME_STAYS} {NAME_ALREADY_SHOWN}
+      </p>
+    );
+  }
+  return <Checkbox id={`show-name-${item.id}`} label={SHOW_NAME_LABEL} checked={checked} onChange={(event) => onChange(event.target.checked)} />;
+}
 
 function FeedbackItem({ item }: { item: OwnFeedbackListItem }) {
   const router = useRouter();
@@ -72,7 +84,7 @@ function FeedbackItem({ item }: { item: OwnFeedbackListItem }) {
         {editing && item.locked ? (
           <div className="flex flex-col gap-3">
             <p className="whitespace-pre-wrap break-words text-neutral-800">{item.body}</p>
-            <Checkbox id={`show-name-${item.id}`} label={SHOW_NAME_LABEL} checked={showName} onChange={(event) => setShowName(event.target.checked)} />
+            <ShowNameControl item={item} checked={showName} onChange={setShowName} />
           </div>
         ) : editing ? (
           <div className="flex flex-col gap-3">
@@ -82,8 +94,7 @@ function FeedbackItem({ item }: { item: OwnFeedbackListItem }) {
             <Field label="Your feedback" htmlFor={`body-${item.id}`} hint={`${body.length} / ${MAX_BODY}`}>
               <Textarea id={`body-${item.id}`} value={body} maxLength={MAX_BODY} onChange={(event) => setBody(event.target.value)} />
             </Field>
-            <Checkbox id={`show-name-${item.id}`} label={SHOW_NAME_LABEL} checked={showName} onChange={(event) => setShowName(event.target.checked)} />
-            {item.showName && !showName ? <p className="text-sm text-neutral-700">{SHOW_NAME_OFF_NOTE}</p> : null}
+            <ShowNameControl item={item} checked={showName} onChange={setShowName} />
           </div>
         ) : (
           <p className="whitespace-pre-wrap break-words text-neutral-800">{item.body}</p>

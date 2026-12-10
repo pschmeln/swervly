@@ -40,6 +40,8 @@ type StoredRow = {
 
 let stored: StoredRow[] = [];
 let approved: { email: string; school: string } | null = null;
+/** Authors who have an advisor_accounts row (any status). */
+let advisorAuthors = new Set<string>();
 
 function feedback(n: number, overrides: Partial<StoredRow>): StoredRow {
   const author = `00000000-0000-4000-8000-00000000a${String(n).padStart(3, "0")}`;
@@ -64,8 +66,15 @@ function model(sql: string, params: unknown[]): unknown[] {
     const salt = params[0];
     const schoolFiltered = /"coop_feedback"\."school_id" = \$\d+/.test(sql);
     const statusFiltered = /"coop_feedback"\."status" = \$\d+/.test(sql) && params.includes("visible");
+    // The advisor and founder filters apply only when the SQL really has them.
+    const advisorsLeftOut =
+      /left join "advisor_accounts" on "advisor_accounts"\."user_id" = "users"\."id"/.test(sql) && /"advisor_accounts"\."user_id" is null/.test(sql);
+    const founderMatch = sql.match(/not \(lower\("users"\."email"\) = any\(string_to_array\(\$(\d+), ','\)\)\)/);
+    const founders = founderMatch ? String(params[Number(founderMatch[1]) - 1]).split(",").filter(Boolean) : [];
     return stored
       .filter((row) => (!schoolFiltered || params.includes(row.schoolId)) && (!statusFiltered || row.status === "visible"))
+      .filter((row) => !(advisorsLeftOut && advisorAuthors.has(row.authorUserId)))
+      .filter((row) => !founders.includes(row.authorEmail.toLowerCase()))
       .map((row) => [
         row.id,
         row.employerId,
@@ -98,6 +107,7 @@ beforeEach(() => {
   captured.length = 0;
   stored = [feedback(1, {}), feedback(2, {}), feedback(3, {}), feedback(4, { schoolId: OSU, authorEmail: "osu@osu.edu" })];
   approved = null;
+  advisorAuthors = new Set();
   process.env.FOUNDER_EMAILS = "founder@mail.uc.edu";
 });
 afterEach(() => {
@@ -152,6 +162,44 @@ describe("the advisor query", () => {
     const view = await advisorCoopFeedback(ucAdvisor, NOW);
     expect(view.groups).toEqual([]);
     expect(view.waitingEmployers).toBe(1);
+  });
+});
+
+describe("advisors and founders never count toward a threshold (MAJ2)", () => {
+  it("the query leaves out rows by anyone with an advisor_accounts row, joined on users.id", async () => {
+    await advisorCoopFeedback(ucAdvisor, NOW);
+    const { sql } = advisorRead();
+    expect(sql).toMatch(/left join "advisor_accounts" on "advisor_accounts"\."user_id" = "users"\."id"/);
+    expect(sql).toMatch(/"advisor_accounts"\."user_id" is null/);
+  });
+
+  it("an advisor's own item can't be the third student: the group waits", async () => {
+    advisorAuthors.add(stored[2].authorUserId);
+    const view = await advisorCoopFeedback(ucAdvisor, NOW);
+    expect(view.groups).toEqual([]);
+    expect(view.waitingEmployers).toBe(1);
+  });
+
+  it("a founder's item can't be the third student either, matched without case", async () => {
+    process.env.FOUNDER_EMAILS = "Student3@MAIL.uc.edu, founder@mail.uc.edu";
+    const view = await advisorCoopFeedback(ucAdvisor, NOW);
+    expect(view.groups).toEqual([]);
+    const { params } = advisorRead();
+    expect(params).toContain("student3@mail.uc.edu,founder@mail.uc.edu");
+  });
+
+  it("with no founders set, nobody is left out", async () => {
+    delete process.env.FOUNDER_EMAILS;
+    expect((await advisorCoopFeedback(ucAdvisor, NOW)).groups[0].items).toHaveLength(3);
+  });
+
+  it("sock-puppet (Grok attack 2): an advisor's item next to one student's lone item never releases it", async () => {
+    const victim = feedback(7, { createdAt: "2026-12-03T10:00:00.000Z" });
+    const puppet = feedback(8, { createdAt: "2026-12-03T10:00:00.000Z" });
+    advisorAuthors.add(puppet.authorUserId);
+    stored.push(victim, puppet);
+    const bodies = (await advisorCoopFeedback(ucAdvisor, NOW)).groups.flatMap((group) => group.items.map((item) => item.body));
+    expect(bodies.sort()).toEqual(["Body 1", "Body 2", "Body 3"]);
   });
 });
 
