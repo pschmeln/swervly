@@ -4,18 +4,21 @@ import { Suspense } from "react";
 import { Card, PageShell } from "@/components/ui";
 import { POLICY_CHANGES } from "@/features/privacy/agree";
 import { AgreeButton } from "@/features/privacy/components/agree-button";
+import { DeleteAccountCard } from "@/features/privacy/components/delete-account-card";
 import { needsPolicyAgreement, PRIVACY_POLICY_UPDATED, PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 import { requireUser } from "@/lib/auth";
 import { ROUTES } from "@/lib/constants";
 
-export const metadata = { title: "Privacy Policy update" };
+export const metadata = { title: "Privacy Policy and Terms update" };
 
 const linkClass =
   "inline-flex min-h-12 items-center font-medium text-[#1d4ed8] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2";
 
 /**
- * Shown before anything else to students who agreed to an older privacy policy.
- * Outside the (app) group so the gate in its layout does not loop.
+ * The one "I agree" screen (L5), shown before anything else to students who agreed to an older
+ * Privacy Policy. Outside the (app) group so the gate in its layout does not loop. Someone who
+ * doesn't agree can only download their data or delete their account here: the API refuses
+ * everything else with policy_outdated (apiUser).
  */
 export default function PrivacyUpdatePage() {
   return (
@@ -31,7 +34,10 @@ async function PrivacyUpdate() {
   const changes = POLICY_CHANGES[PRIVACY_POLICY_VERSION] ?? [];
 
   return (
-    <PageShell title="We updated our Privacy Policy" description={`Updated ${PRIVACY_POLICY_UPDATED}. Please read what changed and agree to keep using Swervly.`}>
+    <PageShell
+      title="We updated our Privacy Policy and Terms"
+      description={`Updated ${PRIVACY_POLICY_UPDATED}. Please read what changed. You need to agree to keep using Swervly.`}
+    >
       <Card>
         <h2 className="text-lg font-semibold">What changed</h2>
         <ul className="mt-2 grid list-disc gap-2 pl-5 text-ink-2">
@@ -39,9 +45,13 @@ async function PrivacyUpdate() {
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <p className="mt-2">
+        <p className="mt-2 flex flex-wrap gap-x-4">
           <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className={linkClass}>
             Read the full Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+          <Link href={ROUTES.terms} target="_blank" rel="noopener noreferrer" className={linkClass}>
+            Read the Terms of Use
             <span className="sr-only"> (opens in a new tab)</span>
           </Link>
         </p>
@@ -52,7 +62,8 @@ async function PrivacyUpdate() {
       <Card>
         <h2 className="text-lg font-semibold">If you don&apos;t agree</h2>
         <p className="mt-2 text-ink-2">
-          You can download everything Swervly stores about you, and ask us to delete your account at{" "}
+          You can&apos;t use the rest of Swervly without agreeing. You can still download everything Swervly
+          stores about you and delete your account. Questions go to{" "}
           <a href="mailto:support@swervly.com" className="font-medium underline">
             support@swervly.com
           </a>
@@ -64,6 +75,7 @@ async function PrivacyUpdate() {
           </a>
         </p>
       </Card>
+      <DeleteAccountCard />
     </PageShell>
   );
 }

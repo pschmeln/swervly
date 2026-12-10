@@ -34,6 +34,7 @@ export const ROUTES = {
   rotations: "/api/rotations",
   rotation: "/api/rotations/[id]",
   privacy: "/privacy",
+  terms: "/terms",
   privacyUpdate: "/privacy-update",
   privacyAgree: "/api/privacy/agree",
   direction: "/direction",

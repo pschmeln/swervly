@@ -19,7 +19,7 @@ export const PAGE_SIZE = 5;
 export const PAGE_COUNT = Math.ceil(QUIZ_ITEMS.length / PAGE_SIZE);
 
 export const DATA_USE_CONSENT_LABEL =
-  "I agree that my profile (including where I want to work), quiz answers, co-op reviews and anything I post in Community are stored so Swervly can show them to me, match me with roles, list companies in my area first, and so the founders can operate the service.";
+  "I agree that my profile (including where I want to work), quiz answers, co-op reviews, skill ratings, projects, check-ins and project-helper chats are stored so Swervly can show them to me, match me with roles, personalize my projects, list companies in my area first, and so the founders can operate the service. Features that use AI send what they need to AI model providers through OpenRouter.";
 
 export { SHARE_REVIEWS_CONSENT_LABEL };
 
@@ -28,7 +28,7 @@ const MAJOR_FIELD_COPY = offersUndecided
   : "Choose a major, or enter the one that is missing.";
 
 export const FIELD_COPY: Record<string, string> = {
-  consentPrivacy: "Confirm that you have read the Privacy Policy.",
+  consentPrivacy: "Agree to the Privacy Policy and the Terms of Use to continue.",
   consentDataUse:
     "Confirm that your answers and reviews can be stored as described.",
   school: "Enter your school (2–120 characters).",

@@ -9,6 +9,7 @@ import { LocationFields, type LocationValue } from "@/features/location/componen
 import type { MajorSearchContext } from "@/features/majors/catalog";
 import { MajorPicker } from "@/features/majors/components/major-picker";
 import { SHARE_REVIEWS_CONSENT_LABEL } from "@/features/privacy/share-consent";
+import { ADVISOR_ACCESS_LINE, TERMS_CONSENT_LABEL } from "@/features/privacy/terms-copy";
 import { suggestsMajors } from "@/lib/audience";
 import { ROUTES } from "@/lib/constants";
 import {
@@ -61,13 +62,20 @@ export function ConsentStep({
           name="consentPrivacy"
           checked={form.consentPrivacy}
           onChange={(event) => update("consentPrivacy", event.target.checked)}
-          label="I have read the Privacy Policy"
+          label={TERMS_CONSENT_LABEL}
           aria-invalid={errors.consentPrivacy ? true : undefined}
         />
-        <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className={textLinkClass}>
-          Privacy Policy
-          <span className="sr-only"> (opens in a new tab)</span>
-        </Link>
+        <p className="text-sm text-neutral-700">{ADVISOR_ACCESS_LINE}</p>
+        <div className="flex flex-wrap gap-x-4">
+          <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className={textLinkClass}>
+            Privacy Policy
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+          <Link href={ROUTES.terms} target="_blank" rel="noopener noreferrer" className={textLinkClass}>
+            Terms of Use
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        </div>
         {errors.consentPrivacy ? <ErrorNote>{errors.consentPrivacy}</ErrorNote> : null}
       </div>
       <div className="grid gap-1.5 [&_label]:items-start [&_input]:mt-0.5">

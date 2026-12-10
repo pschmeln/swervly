@@ -199,7 +199,7 @@ describe("referral copy", () => {
 
   it("tells the privacy policy about invite codes and points, from version 3", () => {
     expect(PRIVACY_POLICY_VERSION).toBeGreaterThanOrEqual(3);
-    expect(PRIVACY_POLICY_UPDATED).toBe("November 22, 2026");
+    expect(PRIVACY_POLICY_UPDATED).toBe("December 10, 2026");
     expect(POLICY_CHANGES[3]?.join(" ")).toContain("100 points");
     expect(POLICY_CHANGES[3]?.join(" ")).toContain(POINTS_COMING_SOON);
     const text = visibleText(renderToStaticMarkup(<PrivacyPage />));
@@ -209,10 +209,10 @@ describe("referral copy", () => {
     expect(text).toContain("up to 10");
     expect(text).toContain(POINTS_COMING_SOON);
     expect(text).toContain("Other students do not see your points");
-    expect(text).toContain("your invite code, and your points");
+    expect(text).toContain("your invite code, your points");
     expect(text).toContain("points you already earned stay");
     expect(text).toContain("no longer linked to them");
-    expect(text).toContain("November 22, 2026");
+    expect(text).toContain("December 10, 2026");
   });
 });
 

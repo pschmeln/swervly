@@ -55,24 +55,30 @@ export default function PrivacyPage() {
             the information needed to authenticate you, including a password if
             you set one. We also store when you consent to the Privacy Policy,
             to storing your data, and to including reviews in anonymous company
-            pages. If you use the career map, we store the careers you mark
+            pages, and the version of this policy and the Terms you agreed to. If
+            you use the career map, we store the careers you mark
             Interested or Not interested, the one you choose as your direction,
-            and your answers to its short preference questions. If you use
-            Community, we store the posts and answers you write, comments you
-            leave on shared review notes, which work-style card you share (if
-            you share it), any company,
-            role or career area you tag them with, the posts and answers you mark
-            Helpful, the reports you send, when you agreed to the Community rules,
-            and hourly counts used to limit posting. If you ask for advisor access, we store
+            and your answers to its short preference questions. If you used
+            Community before it was hidden, we keep the posts and answers you
+            wrote, comments you left on shared review notes, which work-style card
+            you shared (if you shared it), any company, role or career area you
+            tagged them with, the posts and answers you marked Helpful, the
+            reports you sent, when you agreed to the Community rules, and hourly
+            counts used to limit posting. If you ask for advisor access, we store
             the name you give, your school (from your sign-in email) and the
-            founders&apos; decision. If you use Action,
-            we store your plan&apos;s career goal, the tasks you add or accept,
-            optional weekly-hours and horizon settings, and how you rate progress
-            on listed skills. Action data is private to you as the student. Authorized
-            administrators who operate Swervly and the necessary service providers
-            that host and run the app may process it to provide the service. It is
-            not shared publicly or with other students. You can export or delete it
-            with your account.
+            founders&apos; decision. If you use Action, depending on the features
+            you use, we store your plan&apos;s career goal, the time and money you
+            plan to spend, your skill ratings, your projects and their tasks, your
+            weekly check-ins, your chats with the project helper and the resume
+            bullet points it writes for you. If you send anonymous co-op feedback
+            or feedback to the Swervly team, we store what you send and that you
+            sent it. When you use a feature that uses AI, we store which feature
+            you used, when, which model answered and how much text it processed,
+            so we can apply usage limits. Authorized administrators who operate
+            Swervly and the necessary service providers that host and run the
+            app may process Action data to provide the service. It is not shared
+            publicly or with other students. You can export or delete it with
+            your account.
           </p>
         </section>
 
@@ -91,8 +97,7 @@ export default function PrivacyPage() {
             what matters most to you in a co-op, each suggestion can also show the
             average rating for that from at least 2 different students in majors
             like yours who shared their reviews (pay needs at least 3, and is shown
-            as a range). Swervly does not
-            send your text to an AI model. The quiz uses lightly reworded
+            as a range). The quiz uses lightly reworded
             Mini-IPIP items, so its scores do not carry the validation evidence of
             the original instrument, and they are not a clinical or hiring
             assessment.
@@ -103,6 +108,58 @@ export default function PrivacyPage() {
             distance of your home city first, with a line saying so. Nothing is
             hidden, and a headquarters is not always where co-ops are. City
             locations come from U.S. Census Bureau public data.
+          </p>
+          <p>
+            Swervly uses your personality results and skill ratings to
+            personalize your projects. Your personality changes the style of a
+            project, not how much it asks of you or the skills it targets. Some
+            features use AI models. When you use one, Swervly sends the
+            information that feature needs to AI model providers through
+            OpenRouter, and asks only for providers that do not keep it or use it
+            to train their models. Swervly never sends your password or sign-in
+            details to an AI model. What an AI writes can be wrong, so check it
+            before you rely on it.
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold text-neutral-900">
+            Your school&apos;s advisors
+          </h2>
+          <p>
+            If your school uses Swervly, your school&apos;s co-op advisors may be
+            given access to everything in your Swervly account, including your
+            profile, personality quiz results, direction, skill ratings, projects
+            and check-ins, your chats with the project helper, and your co-op
+            reviews, with your name. Other students still see your co-op reviews
+            anonymously. Advisors are approved by the founders and see only
+            students whose sign-in email belongs to their school.
+          </p>
+          <p>
+            Two things are different.{" "}
+            <strong className="font-semibold text-neutral-900">Anonymous co-op feedback</strong>{" "}
+            reaches your advisors without your name unless you choose to show
+            it, and only after at least three students have sent feedback about
+            the same employer. Details you write could still identify you.{" "}
+            <strong className="font-semibold text-neutral-900">Feedback you send to Swervly</strong>{" "}
+            is seen only by the Swervly team.
+          </p>
+          <p>
+            Advisors may be able to ask Swervly&apos;s AI assistant questions
+            about their students&apos; data. The assistant can read only what
+            those advisors may be given access to, and never who wrote anonymous
+            co-op feedback.
+          </p>
+          <p>
+            Today, approved advisors see totals for students who signed up with
+            their school&apos;s email domains, without names and hiding anything
+            from fewer than 2 students, plus the details of students who turned on
+            sharing with their school&apos;s advisors under the earlier opt-in.
+            Advisors can list their students&apos; emails; Swervly keeps only a
+            keyed hash of each address, never the address, and never tells an
+            advisor whether an address has an account. Every time an advisor
+            opens your details, Settings shows their name, the date and what they
+            saw.
           </p>
         </section>
 
@@ -146,46 +203,15 @@ export default function PrivacyPage() {
             can see these records because they operate the service.
           </p>
           <p>
-            Community posts and answers are shown to other signed-in students
-            right away, without your name. The founders can see who wrote them.
-            Helpful counts are shown; who marked them is not. Reports go only to
-            the founders, who can hide, restore or remove reported posts. Hidden
-            posts disappear for everyone except the founders.
+            Community is hidden for now. Posts, answers, comments on shared
+            review notes and shared work-style cards are not shown to anyone
+            except the founders, who can still see who wrote them and act on
+            reports. Your past Community posts are kept and included in your
+            download.
           </p>
           <p>
-            If you share your work-style card, other students see its name and
-            description and the line you add, without your name. Your quiz
-            answers and trait readings are not shared.
-          </p>
-          <p>
-            Approved co-op and career advisors at your school see totals for
-            students who signed up with your school&apos;s email domains: how
-            many finished onboarding, took the quiz and logged a co-op review,
-            and the most common chosen directions and companies reviewed. These
-            never show names, and anything from fewer than 2 students is hidden.
-            Advisors can list their students&apos; emails; Swervly keeps only a
-            keyed hash of each address, never the address, and never tells an
-            advisor whether an address has an account. Their roster totals count
-            only students who chose to share their details with their
-            school&apos;s advisors.
-          </p>
-          <p>
-            Advisors see your own details only if you turn on sharing with your
-            school&apos;s advisors in Settings, and only while you&apos;re on their
-            roster. Settings lists exactly what they see: your email, major,
-            year and goal; your work-style card; your chosen direction; your
-            co-op history; and your review ratings with any notes you already
-            chose to share. They never see your pay or notes you kept private.
-            Every time an advisor opens your details, Settings shows their name,
-            the date and what they saw. You can stop sharing at any time and it
-            takes effect right away.
-          </p>
-          <p>
-            Comments on a shared review note follow the same rules. They are
-            shown, without your name, only to students who can see that note:
-            students in the note writer&apos;s major, once the company page for that
-            major is shown. If the writer stops sharing, the note and its
-            comments are no longer shown.
+            What your school&apos;s advisors may see is described under
+            &ldquo;Your school&apos;s advisors&rdquo; above.
           </p>
           <p>
             The two Swervly founders can see records because they operate the
@@ -214,7 +240,9 @@ export default function PrivacyPage() {
             profile, quiz answers, and co-ops (including employers, ratings,
             optional pay, and optional free text), copy an invite link, and delete
             your account by typing DELETE. The download includes the Community
-            posts and answers you wrote, your invite code, and your points.
+            posts and answers you wrote, your invite code, your points, your
+            Action plans, your AI usage records and any anonymous co-op feedback
+            you sent.
             Deletion removes your profile, quiz answers, co-ops and internships,
             reviews, points, and Community answers, Helpful marks and reports from
             the application database, and deletes your sign-in account. Your
@@ -247,7 +275,15 @@ export default function PrivacyPage() {
           <p>
             We may update this policy as Swervly changes. When a change affects
             what we collect, who can see it or how it is used, we ask you to agree
-            again before you keep using Swervly. Questions and privacy
+            again before you keep using Swervly. Agreeing to this policy and the{" "}
+            <Link
+              className="font-semibold text-neutral-900 underline underline-offset-2 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+              href={ROUTES.terms}
+            >
+              Terms
+            </Link>{" "}
+            is required to use Swervly. If you don&apos;t agree, you can still
+            download your data and delete your account. Questions and privacy
             requests go to{" "}
             <a
               className="font-semibold text-neutral-900 underline underline-offset-2 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
