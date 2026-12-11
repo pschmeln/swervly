@@ -294,7 +294,7 @@ describe("deleteAccount", () => {
     mocks.deleteUser.mockRejectedValueOnce(
       new ClerkAPIResponseError(`clerk failed for ${email}`, {
         status: 500,
-        data: [{ code: "internal_error", message: email, longMessage: email }],
+        data: [{ code: "internal_error", message: email, long_message: email }],
       }),
     );
     await deleteAccount(userRow()).catch(() => undefined);
