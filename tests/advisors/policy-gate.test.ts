@@ -126,6 +126,16 @@ describe("the old opt-in route", () => {
     expect(mocks.selects.count).toBe(1); // the users row; the db mock has no insert or update at all
   });
 
+  it("a body that isn't JSON gets the parser's 400 and writes nothing", async () => {
+    mocks.row.current = { ...advisorBelowV5(), email: "student@mail.uc.edu", school: "mail.uc.edu", privacyPolicyVersion: 5 };
+    const request = new Request("http://localhost/api/advisors/grant", { method: "POST", headers: { "content-type": "application/json" }, body: "not json{" });
+    const response = await grantPost(request, ctx);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_body" } });
+    expect(mocks.advisorCalls).toEqual([]);
+    expect(mocks.selects.count).toBe(1);
+  });
+
   it("the message is exactly the approved wording", () => {
     expect(GRANT_CLOSED_MESSAGE).toBe("This setting no longer exists.");
   });
