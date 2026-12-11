@@ -412,15 +412,19 @@ describe("apiUser first sign-in", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     signIn(clerkId, "Student@mail.uc.edu", { status: "unverified" });
 
-    await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
-    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.notEligible}`);
-    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.notEligible);
-    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "not_eligible" });
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "email_unverified" });
 
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(rows.has(clerkId)).toBe(false);
+    // resolveUser, requireUser and apiUser share this request id, so one report.
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
+
+    mocks.requestId.current = "req-unverified-other";
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
     expect(errorSpy.mock.calls).toEqual([
-      ["email_unverified", "unverified"],
       ["email_unverified", "unverified"],
       ["email_unverified", "unverified"],
     ]);
@@ -431,18 +435,14 @@ describe("apiUser first sign-in", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     signIn(clerkId, "Student@mail.uc.edu", null);
 
-    await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
-    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.notEligible}`);
-    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.notEligible);
-    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "not_eligible" });
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "email_unverified" });
 
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(rows.has(clerkId)).toBe(false);
-    expect(errorSpy.mock.calls).toEqual([
-      ["email_unverified", "unverified"],
-      ["email_unverified", "unverified"],
-      ["email_unverified", "unverified"],
-    ]);
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
     errorSpy.mockRestore();
   });
 
@@ -452,20 +452,17 @@ describe("apiUser first sign-in", () => {
       errorSpy.mockClear();
       mocks.insert.mockClear();
       mocks.redirect.mockClear();
+      mocks.requestId.current = `req-${status}`;
       signIn(clerkId, "Student@mail.uc.edu", { status });
 
-      await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
-      await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.notEligible}`);
-      expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.notEligible);
-      await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "not_eligible" });
+      await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+      await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+      expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+      await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "email_unverified" });
 
       expect(mocks.insert).not.toHaveBeenCalled();
       expect(rows.has(clerkId)).toBe(false);
-      expect(errorSpy.mock.calls).toEqual([
-        ["email_unverified", "unverified"],
-        ["email_unverified", "unverified"],
-        ["email_unverified", "unverified"],
-      ]);
+      expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(status);
     }
     errorSpy.mockRestore();
@@ -476,18 +473,14 @@ describe("apiUser first sign-in", () => {
     mocks.auth.mockResolvedValue({ userId: clerkId });
     mocks.getUser.mockResolvedValue({ id: clerkId, primaryEmailAddress: null });
 
-    await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
-    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.notEligible}`);
-    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.notEligible);
-    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "not_eligible" });
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "email_unverified" });
 
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(rows.has(clerkId)).toBe(false);
-    expect(errorSpy.mock.calls).toEqual([
-      ["email_unverified", "no_primary"],
-      ["email_unverified", "no_primary"],
-      ["email_unverified", "no_primary"],
-    ]);
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "no_primary"]]);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("@");
     errorSpy.mockRestore();
   });
@@ -503,7 +496,7 @@ describe("apiUser first sign-in", () => {
     signIn(clerkId, "Student@mail.uc.edu", { status: "unverified" });
     mocks.insert.mockRejectedValue(uniqueViolation("users_email_unique"));
 
-    await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
     expect(mocks.reclaim).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(rows.get("user_deleted")).toEqual(orphan);
@@ -516,7 +509,7 @@ describe("apiUser first sign-in", () => {
     const address = "Student@mail.uc.edu";
     signIn(clerkId, address, { status: "unverified" });
 
-    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "not_eligible" });
+    await expect(apiUser()).rejects.toMatchObject({ status: 403, code: "email_unverified" });
 
     expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
     const sent = JSON.stringify(errorSpy.mock.calls);
@@ -540,6 +533,95 @@ describe("apiUser first sign-in", () => {
     await expect(apiUser()).resolves.toEqual(row);
     expect(mocks.insert).toHaveBeenCalled();
     expect(mocks.reclaim).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("reports an unverified email once per request", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    signIn(clerkId, "Student@mail.uc.edu", { status: "unverified" });
+    mocks.requestId.current = "req-unverified-once";
+
+    await resolveUser();
+    await resolveUser();
+    await resolveUser();
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
+
+    mocks.requestId.current = "req-unverified-next";
+    await resolveUser();
+    expect(errorSpy.mock.calls).toEqual([
+      ["email_unverified", "unverified"],
+      ["email_unverified", "unverified"],
+    ]);
+
+    mocks.requestId.current = "";
+    await resolveUser();
+    await resolveUser();
+    expect(errorSpy.mock.calls).toEqual([
+      ["email_unverified", "unverified"],
+      ["email_unverified", "unverified"],
+      ["email_unverified", "unverified"],
+      ["email_unverified", "unverified"],
+    ]);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("@");
+    expect(mocks.insert).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("refuses an unverified primary with email_unverified, not not_eligible", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    signIn(clerkId, "Student@mail.uc.edu", { status: "unverified" });
+
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+    await expect(resolveUser()).resolves.not.toEqual({ status: "not_eligible" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+    expect(mocks.redirect).not.toHaveBeenCalledWith(ROUTES.notEligible);
+    await expect(apiUser()).rejects.toMatchObject({
+      status: 403,
+      code: "email_unverified",
+      message: "Verify your university email, then sign in again.",
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(rows.has(clerkId)).toBe(false);
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "unverified"]]);
+    errorSpy.mockRestore();
+  });
+
+  it("refuses a missing primary with email_unverified", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.auth.mockResolvedValue({ userId: clerkId });
+    mocks.getUser.mockResolvedValue({ id: clerkId, primaryEmailAddress: null });
+
+    await expect(resolveUser()).resolves.toEqual({ status: "email_unverified" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.verifyEmail}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.verifyEmail);
+    await expect(apiUser()).rejects.toMatchObject({
+      status: 403,
+      code: "email_unverified",
+      message: "Verify your university email, then sign in again.",
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(rows.has(clerkId)).toBe(false);
+    expect(errorSpy.mock.calls).toEqual([["email_unverified", "no_primary"]]);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("@");
+    errorSpy.mockRestore();
+  });
+
+  it("a verified non-.edu email is still not_eligible", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    signIn(clerkId, "person@gmail.com", { status: "verified" });
+
+    await expect(resolveUser()).resolves.toEqual({ status: "not_eligible" });
+    await expect(requireUser()).rejects.toThrow(`NEXT_REDIRECT:${ROUTES.notEligible}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(ROUTES.notEligible);
+    await expect(apiUser()).rejects.toMatchObject({
+      status: 403,
+      code: "not_eligible",
+      message: "Sign in with a university email that ends in .edu.",
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.getUser).toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
   });
