@@ -9,12 +9,27 @@ import { ApiError } from "@/lib/api";
 // server-only throws outside the Next bundler; the AI and export modules import it.
 vi.mock("server-only", () => ({}));
 
-const CLERK_FAILURE_MESSAGE =
-  "We could not delete your sign-in account, so nothing was removed. Please try again, or email support@swervly.com.";
+const CLERK_AFTER_ROWS_MESSAGE =
+  "Your account data was deleted, but we could not delete your sign-in account. Please try again, or email support@swervly.com.";
 const MISSING_CLERK_ID_MESSAGE =
   "We could not delete your account. Nothing was removed. Email support@swervly.com and we will do it for you.";
-const INCOMPLETE_MESSAGE =
-  "Your sign-in account was deleted, but some of your data may remain. Email support@swervly.com and we will remove the rest.";
+const ROWS_FAILURE_MESSAGE =
+  "We could not delete your account. Nothing was removed. Please try again, or email support@swervly.com.";
+
+function reportedText(): string {
+  return vi
+    .mocked(console.error)
+    .mock.calls.map((args) =>
+      args
+        .map((value) => {
+          if (typeof value === "string") return value;
+          if (value instanceof Error) return `${value.name} ${value.message} ${value.stack ?? ""}`;
+          return JSON.stringify(value);
+        })
+        .join(" "),
+    )
+    .join("\n");
+}
 
 const mocks = vi.hoisted(() => ({
   apiUser: vi.fn(),
@@ -144,32 +159,33 @@ describe("deleteAccount", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("deletes the Clerk user before the rows", async () => {
+  it("deletes the rows before the Clerk user", async () => {
     const user = userRow();
 
     await expect(deleteAccount(user)).resolves.toBeUndefined();
 
-    expect(mocks.events).toEqual(["clerk", "rows"]);
+    expect(mocks.events).toEqual(["rows", "clerk"]);
     expect(mocks.deleteUser).toHaveBeenCalledWith(clerkId);
     expect(mocks.dbDelete).toHaveBeenCalledWith(users);
     expect(whereTargetsUser(mocks.deleteWhere.mock.calls[0]?.[0], userId)).toBe(true);
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("throws and does not delete rows when Clerk fails", async () => {
+  it("returns 502 delete_failed when Clerk fails after the rows are gone", async () => {
     mocks.deleteUser.mockRejectedValue(clerkError(500, "internal_error"));
 
     await expect(deleteAccount(userRow())).rejects.toMatchObject({
       name: "ApiError",
       status: 502,
       code: "delete_failed",
-      message: CLERK_FAILURE_MESSAGE,
+      message: CLERK_AFTER_ROWS_MESSAGE,
     });
 
-    expect(mocks.dbDelete).not.toHaveBeenCalled();
-    expect(mocks.deleteWhere).not.toHaveBeenCalled();
+    expect(mocks.events).toEqual(["rows"]);
+    expect(mocks.deleteUser).toHaveBeenCalledWith(clerkId);
+    expect(mocks.dbDelete).toHaveBeenCalledWith(users);
     expect(console.error).toHaveBeenCalledTimes(1);
-    expect(console.error).toHaveBeenCalledWith("clerk_delete_failed", "internal_error");
+    expect(console.error).toHaveBeenCalledWith("clerk_delete_after_rows_failed", "internal_error");
   });
 
   it("does not treat a non-Clerk 404 as an already-deleted sign-in", async () => {
@@ -186,14 +202,15 @@ describe("deleteAccount", () => {
     expect(error).toMatchObject({
       status: 502,
       code: "delete_failed",
-      message: CLERK_FAILURE_MESSAGE,
+      message: CLERK_AFTER_ROWS_MESSAGE,
     });
 
-    expect(mocks.dbDelete).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith("clerk_delete_failed", "unknown");
+    expect(mocks.events).toEqual(["rows"]);
+    expect(mocks.dbDelete).toHaveBeenCalledWith(users);
+    expect(console.error).toHaveBeenCalledWith("clerk_delete_after_rows_failed", "unknown");
   });
 
-  it("treats a Clerk 404 as success and still deletes the rows", async () => {
+  it("treats a Clerk 404 as success after the rows are deleted", async () => {
     mocks.deleteUser.mockImplementation(async () => {
       mocks.events.push("clerk");
       throw clerkError(404, "resource_not_found");
@@ -201,25 +218,38 @@ describe("deleteAccount", () => {
 
     await expect(deleteAccount(userRow())).resolves.toBeUndefined();
 
-    expect(mocks.events).toEqual(["clerk", "rows"]);
+    expect(mocks.events).toEqual(["rows", "clerk"]);
     expect(mocks.dbDelete).toHaveBeenCalledWith(users);
     expect(whereTargetsUser(mocks.deleteWhere.mock.calls[0]?.[0], userId)).toBe(true);
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("throws delete_incomplete when the row delete fails after Clerk succeeds", async () => {
+  it("returns 500 delete_failed and does not call Clerk when the row batch fails", async () => {
     mocks.deleteWhere.mockRejectedValue(new Error("connection refused"));
+    mocks.apiUser.mockResolvedValue(userRow());
 
     await expect(deleteAccount(userRow())).rejects.toMatchObject({
       name: "ApiError",
       status: 500,
-      code: "delete_incomplete",
-      message: INCOMPLETE_MESSAGE,
+      code: "delete_failed",
+      message: ROWS_FAILURE_MESSAGE,
     });
 
-    expect(mocks.events).toEqual(["clerk", "rows"]);
-    expect(console.error).toHaveBeenCalledTimes(1);
+    const response = await DELETE(deleteRequest(), {
+      params: Promise.resolve({}),
+    });
+    const parsed = readApiResponse<unknown>(await response.json());
+
+    expect(response.status).toBe(500);
+    expect(parsed).toEqual({
+      ok: false,
+      error: { code: "delete_failed", message: ROWS_FAILURE_MESSAGE },
+    });
+    expect(mocks.events).toEqual(["rows", "rows"]);
+    expect(mocks.clerkClient).not.toHaveBeenCalled();
+    expect(mocks.deleteUser).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith("account_rows_delete_failed", userId);
+    expect(reportedText()).not.toContain(userRow().email);
   });
 
   it("deletes nothing when the Clerk id is missing", async () => {
@@ -248,8 +278,30 @@ describe("deleteAccount", () => {
     expect(response.status).toBe(502);
     expect(parsed).toEqual({
       ok: false,
-      error: { code: "delete_failed", message: CLERK_FAILURE_MESSAGE },
+      error: { code: "delete_failed", message: CLERK_AFTER_ROWS_MESSAGE },
     });
-    expect(mocks.dbDelete).not.toHaveBeenCalled();
+    expect(mocks.events).toEqual(["rows"]);
+    expect(mocks.dbDelete).toHaveBeenCalledWith(users);
+    expect(mocks.deleteUser).toHaveBeenCalledWith(clerkId);
+  });
+
+  it("reports only the user id or a Clerk error code, never an email", async () => {
+    const email = userRow().email;
+    mocks.deleteWhere.mockRejectedValueOnce(new Error(`connection refused for ${email}`));
+    await deleteAccount(userRow()).catch(() => undefined);
+
+    mocks.deleteWhere.mockResolvedValue(undefined);
+    mocks.deleteUser.mockRejectedValueOnce(
+      new ClerkAPIResponseError(`clerk failed for ${email}`, {
+        status: 500,
+        data: [{ code: "internal_error", message: email, longMessage: email }],
+      }),
+    );
+    await deleteAccount(userRow()).catch(() => undefined);
+
+    expect(console.error).toHaveBeenCalledWith("account_rows_delete_failed", userId);
+    expect(console.error).toHaveBeenCalledWith("clerk_delete_after_rows_failed", "internal_error");
+    expect(reportedText()).not.toContain(email);
+    expect(reportedText()).not.toContain("@");
   });
 });
