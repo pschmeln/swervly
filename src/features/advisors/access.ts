@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { INSTRUMENT } from "@/content/mini-ipip";
 import { db } from "@/db";
 import {
@@ -55,8 +55,8 @@ import type { ApprovedAdvisor, SchoolRef } from "./server";
  * - the student's users.school (the domain of the verified email they signed up with, written
  *   once in ensureUser) EXACTLY equals one of the advisor's school's school_domains: no suffix
  *   match, so "mail.uc.edu" needs its own row;
- * - the student agreed to privacy version FULL_ACCESS_MIN_POLICY or later;
- * - the student isn't an advisor account.
+ * - the student agreed to privacy version FULL_ACCESS_MIN_POLICY or later and finished onboarding;
+ * - the student isn't an approved advisor (a pending or revoked request doesn't count).
  * A student below that version who still has an old opt-in grant gets the old limited view.
  * Anonymous co-op feedback and service feedback are never read here.
  */
@@ -186,12 +186,17 @@ export async function advisorStudentList(advisor: ApprovedAdvisor): Promise<Shar
   return granted.filter((row) => onRoster.has(emailHmac(row.email, secret))).sort((left, right) => left.email.localeCompare(right.email));
 }
 
-/** "This user is a student at this school with full access": exact domain, policy agreed, not an advisor. */
+/**
+ * "This user is a student at this school with full access", for the detail check and the list:
+ * exact domain, policy agreed, onboarded, and not an APPROVED advisor. A pending or revoked advisor
+ * request doesn't stop someone being a student.
+ */
 function fullAccessStudent(schoolId: string) {
   return and(
     sql`exists (select 1 from ${schoolDomains} where ${schoolDomains.schoolId} = ${schoolId} and ${schoolDomains.domain} = ${users.school})`,
     gte(users.privacyPolicyVersion, FULL_ACCESS_MIN_POLICY),
-    sql`not exists (select 1 from ${advisorAccounts} where ${advisorAccounts.userId} = ${users.id})`,
+    isNotNull(users.onboardedAt),
+    sql`not exists (select 1 from ${advisorAccounts} where ${advisorAccounts.userId} = ${users.id} and ${advisorAccounts.status} = 'approved')`,
   );
 }
 

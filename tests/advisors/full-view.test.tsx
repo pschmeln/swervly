@@ -6,14 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * P5: full student view. A drizzle instance that only builds SQL answers from a small model of
  * the database. The model matches a student only when the SQL carries every rule (exact domain
- * equality against the advisor's school, the policy minimum, "not an advisor"), so dropping a rule
+ * equality against the advisor's school, the policy minimum, onboarded, "not an approved advisor"), so dropping a rule
  * from the query shows up here as a leak.
  */
 
 const captured: { sql: string; params: unknown[] }[] = [];
 const failures = { viewLogInsert: false };
 
-type Person = { id: string; email: string; school: string; policy: number | null; advisor?: boolean };
+/** onboarded defaults to true; advisor is the status of the person's advisor_accounts row, if any. */
+type Person = { id: string; email: string; school: string; policy: number | null; onboarded?: boolean; advisor?: "approved" | "pending" | "revoked" };
 type LogRow = { advisor: string; student: string; fields: string; at: number };
 
 const UC = "00000000-0000-4000-8000-0000000000c1";
@@ -36,14 +37,18 @@ function fullAccessMatches(sql: string, params: unknown[]): Person[] {
   const schoolId = param(sql, params, /"school_domains"\."school_id" = \$(\d+)/);
   const exactDomain = sql.includes('"school_domains"."domain" = "users"."school"');
   const min = param(sql, params, /"users"\."privacy_policy_version" >= \$(\d+)/);
-  const notAdvisor = sql.includes('not exists (select 1 from "advisor_accounts" where "advisor_accounts"."user_id" = "users"."id")');
+  const onboarded = sql.includes('"users"."onboarded_at" is not null');
+  const notApprovedAdvisor = sql.includes(
+    'not exists (select 1 from "advisor_accounts" where "advisor_accounts"."user_id" = "users"."id" and "advisor_accounts"."status" = \'approved\')',
+  );
   const id = param(sql, params, /"users"\."id" = \$(\d+)/);
   return world.people.filter(
     (person) =>
       (id === undefined || person.id === id) &&
       (!exactDomain || world.domains.some((row) => row.schoolId === schoolId && row.domain === person.school)) &&
       (typeof min !== "number" || (person.policy ?? 0) >= min) &&
-      (!notAdvisor || !person.advisor),
+      (!onboarded || person.onboarded !== false) &&
+      (!notApprovedAdvisor || person.advisor !== "approved"),
   );
 }
 
@@ -155,7 +160,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12,
 const ANN = id(0xa1); // mail.uc.edu, v5
 const BEN = id(0xa2); // osu.edu, v5 (school B)
 const CAT = id(0xa3); // mail.uc.edu, v4
-const DAN = id(0xa4); // mail.uc.edu, advisor account
+const DAN = id(0xa4); // mail.uc.edu, approved advisor account
 const MISSING = id(0xa9);
 
 function resetWorld() {
@@ -168,7 +173,7 @@ function resetWorld() {
     { id: ANN, email: "ann@mail.uc.edu", school: "mail.uc.edu", policy: 5 },
     { id: BEN, email: "ben@osu.edu", school: "osu.edu", policy: 5 },
     { id: CAT, email: "cat@mail.uc.edu", school: "mail.uc.edu", policy: 4 },
-    { id: DAN, email: "dan@mail.uc.edu", school: "mail.uc.edu", policy: 5, advisor: true },
+    { id: DAN, email: "dan@mail.uc.edu", school: "mail.uc.edu", policy: 5, advisor: "approved" },
   ];
   world.rosterHmacs = [];
   world.log = [];
@@ -268,8 +273,27 @@ describe("who a full-access advisor can see", () => {
     expect(captured[0]!.params).not.toContain(OSU);
   });
 
-  it("another advisor account is not a student", async () => {
+  it("an approved advisor is not a student: 404 on the detail page and absent from the list", async () => {
     await expect(viewStudent(uc, DAN)).rejects.toMatchObject({ status: 404 });
+    const page = await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(page.rows.map((row) => row.id)).not.toContain(DAN);
+  });
+
+  it("a uc.edu user who agreed to v5 but never finished onboarding: 404 and absent from the list", async () => {
+    const NEW = id(0xc1);
+    world.people.push({ id: NEW, email: "new@uc.edu", school: "uc.edu", policy: 5, onboarded: false });
+    await expect(viewStudent(uc, NEW)).rejects.toMatchObject({ status: 404 });
+    expect(studentDataRead()).toBe(false);
+    const page = await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(page.rows.map((row) => row.id)).not.toContain(NEW);
+  });
+
+  it.each(["pending", "revoked"] as const)("a student with a %s advisor request is still a student", async (status) => {
+    const REQ = id(0xc2);
+    world.people.push({ id: REQ, email: "req@uc.edu", school: "uc.edu", policy: 5, advisor: status });
+    await expect(requireStudentAccess(uc, REQ)).resolves.toEqual({ email: "req@uc.edu", scope: "full" });
+    const page = await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(page.rows.map((row) => row.id)).toContain(REQ);
   });
 
   it("student below v5 without an old grant gets 404", async () => {
