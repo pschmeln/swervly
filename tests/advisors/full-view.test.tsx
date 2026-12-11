@@ -23,6 +23,7 @@ const world = {
   domains: [] as { schoolId: string; domain: string }[],
   people: [] as Person[],
   rosterHmacs: [] as { schoolId: string; hmac: string }[],
+  grants: [] as { student: string; email: string }[],
   log: [] as LogRow[],
   now: Date.now(),
 };
@@ -80,7 +81,16 @@ function model(sql: string, params: unknown[]): unknown[] {
   if (sql.startsWith('select "email_hmac" from "advisor_roster"')) {
     return world.rosterHmacs.filter((row) => params.includes(row.schoolId)).map((row) => [row.hmac]);
   }
-  // No old opt-in grants in this world: the limited path always ends in "not found".
+  if (sql.includes('from "advisor_accounts"')) {
+    return world.people.filter((person) => person.advisor === "approved" && params.includes(person.id)).map(() => [1]);
+  }
+  if (sql.includes('from "advisor_grants"')) {
+    return world.grants.filter((grant) => params.includes(grant.student)).map((grant) => [grant.email]);
+  }
+  if (sql.startsWith('select 1 from "advisor_roster"')) {
+    return world.rosterHmacs.some((row) => params.includes(row.hmac)) ? [[1]] : [];
+  }
+  // By default there are no old opt-in grants: the limited path ends in "not found".
   return [];
 }
 
@@ -176,6 +186,7 @@ function resetWorld() {
     { id: DAN, email: "dan@mail.uc.edu", school: "mail.uc.edu", policy: 5, advisor: "approved" },
   ];
   world.rosterHmacs = [];
+  world.grants = [];
   world.log = [];
   world.now = Date.now();
 }
@@ -277,6 +288,19 @@ describe("who a full-access advisor can see", () => {
     await expect(viewStudent(uc, DAN)).rejects.toMatchObject({ status: 404 });
     const page = await schoolStudentPage(uc, { page: 1, caseload: false });
     expect(page.rows.map((row) => row.id)).not.toContain(DAN);
+  });
+
+  it("an approved advisor with a live grant and roster hash is 404 for a full-access founder", async () => {
+    world.grants = [{ student: DAN, email: "dan@mail.uc.edu" }];
+    world.rosterHmacs = [{ schoolId: UC, hmac: emailHmac("dan@mail.uc.edu", SECRET) }];
+    await expect(viewStudent(uc, DAN)).rejects.toMatchObject({ status: 404 });
+    expect(world.log).toHaveLength(0);
+    expect(captured.some((statement) => statement.sql.startsWith('insert into "advisor_view_log"'))).toBe(false);
+    expect(studentDataRead()).toBe(false);
+    // Control: the same grant and roster row do show a non-advisor below v5 (the old limited view).
+    world.grants = [{ student: CAT, email: "cat@mail.uc.edu" }];
+    world.rosterHmacs = [{ schoolId: UC, hmac: emailHmac("cat@mail.uc.edu", SECRET) }];
+    await expect(requireStudentAccess(uc, CAT)).resolves.toEqual({ email: "cat@mail.uc.edu", scope: "limited" });
   });
 
   it("a uc.edu user who agreed to v5 but never finished onboarding: 404 and absent from the list", async () => {

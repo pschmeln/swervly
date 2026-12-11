@@ -225,7 +225,8 @@ async function requireGrantedStudent(advisor: ApprovedAdvisor, studentId: string
 /**
  * The access check for one student. Returns the student's email and how much the advisor may see,
  * or throws "not found". Full access first (when the advisor has it); otherwise, or when the
- * student isn't eligible for it, the old grant and roster path with the limited fields.
+ * student isn't eligible for it, the old grant and roster path with the limited fields. An approved
+ * advisor is never shown to a full-access advisor, in either view.
  */
 export async function requireStudentAccess(advisor: ApprovedAdvisor, studentId: string): Promise<{ email: string; scope: AccessScope }> {
   if (advisor.fullAccess) {
@@ -235,6 +236,13 @@ export async function requireStudentAccess(advisor: ApprovedAdvisor, studentId: 
       .where(and(eq(users.id, studentId), fullAccessStudent(advisor.school.id)))
       .limit(1);
     if (row) return { email: row.email, scope: "full" };
+    // An approved advisor is hidden from the full list. An old grant must not show them in the limited view either.
+    const [approved] = await db
+      .select({ one: sql<number>`1` })
+      .from(advisorAccounts)
+      .where(and(eq(advisorAccounts.userId, studentId), eq(advisorAccounts.status, "approved")))
+      .limit(1);
+    if (approved) throw NOT_FOUND();
   }
   return { ...(await requireGrantedStudent(advisor, studentId)), scope: "limited" };
 }
