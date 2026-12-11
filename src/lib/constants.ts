@@ -17,6 +17,7 @@ export const ROUTES = {
   signIn: "/sign-in",
   signUp: "/sign-up",
   notEligible: "/not-eligible",
+  verifyEmail: "/verify-email",
   accountConflict: "/account-conflict",
   home: "/home",
   me: "/api/me",
