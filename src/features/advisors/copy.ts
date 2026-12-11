@@ -8,3 +8,4 @@ export const REVOKED = "Your advisor access isn't active. Email support@swervly.
 
 /** /api/advisors/grant since privacy v5 (P5): the old opt-in toggle is gone. */
 export const GRANT_CLOSED_MESSAGE = "This setting no longer exists.";
+export const NO_CASELOAD_STUDENTS = "Nobody on your roster is in this list yet.";

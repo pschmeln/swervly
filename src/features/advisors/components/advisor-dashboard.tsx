@@ -4,6 +4,7 @@ import { focusRing } from "@/components/ui/focus-ring";
 import { ROUTES } from "@/lib/constants";
 import type { StudentListPage } from "@/features/advisors/access";
 import type { AdvisorDashboard, GroupStats, SafeCount } from "@/features/advisors/roster";
+import { NO_CASELOAD_STUDENTS } from "@/features/advisors/copy";
 import { RosterManager } from "./roster-manager";
 
 export const FEWER_THAN_TWO = "Fewer than 2";
@@ -55,7 +56,7 @@ function SchoolStudentList({ list }: { list: StudentListPage }) {
       {list.caseload && !list.caseloadAvailable ? (
         <p className="mt-3 text-neutral-800">{CASELOAD_OFF}</p>
       ) : list.rows.length === 0 ? (
-        <p className="mt-3 text-neutral-800">{NO_SCHOOL_STUDENTS}</p>
+        <p className="mt-3 text-neutral-800">{list.caseload ? NO_CASELOAD_STUDENTS : NO_SCHOOL_STUDENTS}</p>
       ) : (
         <ul className="mt-2 grid gap-1">
           {list.rows.map((student) => (
