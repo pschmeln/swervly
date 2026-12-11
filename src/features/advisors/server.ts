@@ -5,6 +5,7 @@ import { advisorAccounts, schoolDomains, schools, users, type User } from "@/db/
 import { PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 import { ApiError } from "@/lib/api";
 import { exportAdvisorAccess } from "./access";
+import { fullAccessFor } from "./full-access";
 import type { AdvisorRequestInput, FounderAdvisorInput } from "./schemas";
 import { isUniqueViolation } from "@/lib/db-errors";
 
@@ -55,7 +56,13 @@ export async function advisorStateFor(user: User): Promise<AdvisorState> {
   return school ? { kind: "can_request", school } : { kind: "no_school", domain: user.school };
 }
 
-export type ApprovedAdvisor = { userId: string; displayName: string; school: SchoolRef };
+export type ApprovedAdvisor = {
+  userId: string;
+  displayName: string;
+  school: SchoolRef;
+  /** P5: full access (ADVISOR_FULL_ACCESS), from the signed-in email only. Nothing in a request sets it. */
+  fullAccess: boolean;
+};
 
 /**
  * The server-side role check for every advisor page and endpoint (PRs 6.2, 6.3). One query: an
@@ -73,7 +80,7 @@ export async function requireApprovedAdvisor(user: User): Promise<ApprovedAdviso
     .where(and(eq(advisorAccounts.userId, user.id), eq(advisorAccounts.status, "approved")))
     .limit(1);
   if (!row) throw notFound;
-  return { userId: user.id, displayName: row.displayName, school: { id: row.id, name: row.name } };
+  return { userId: user.id, displayName: row.displayName, school: { id: row.id, name: row.name }, fullAccess: fullAccessFor(user.email) };
 }
 
 /**

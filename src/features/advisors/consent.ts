@@ -21,5 +21,30 @@ export const ADVISOR_FIELDS = [
 export type AdvisorFieldId = (typeof ADVISOR_FIELDS)[number]["id"];
 export const ADVISOR_FIELD_IDS: readonly AdvisorFieldId[] = ADVISOR_FIELDS.map((field) => field.id);
 
+/**
+ * View-log field ids for full access (P5). The full view adds three sections from the Action read
+ * layer; "list" is a student's email appearing in an advisor's whole-school list (logged at most
+ * once a day per advisor and student). Labels are what the student reads in Settings.
+ */
+export const FULL_VIEW_EXTRA_FIELDS = [
+  { id: "skills", label: "Your skill ratings and gaps" },
+  { id: "projects", label: "Your projects, weekly progress and resume bullets" },
+  { id: "project_chat", label: "Your chats with the project helper" },
+] as const;
+
+export const LIST_FIELD = { id: "list", label: "Your email in an advisor's student list" } as const;
+
+export type ViewLogFieldId = AdvisorFieldId | (typeof FULL_VIEW_EXTRA_FIELDS)[number]["id"] | typeof LIST_FIELD.id;
+
+/** What a full view shows and logs: the original fields plus the Action sections. */
+export const FULL_VIEW_FIELD_IDS: readonly ViewLogFieldId[] = [...ADVISOR_FIELD_IDS, ...FULL_VIEW_EXTRA_FIELDS.map((field) => field.id)];
+
+/** Short Settings labels for every id the view log can hold. */
+export const VIEW_LOG_LABELS: ReadonlyMap<string, string> = new Map<string, string>([
+  ...ADVISOR_FIELDS.map((field): [string, string] => [field.id, field.label.split(":")[0]!]),
+  ...FULL_VIEW_EXTRA_FIELDS.map((field): [string, string] => [field.id, field.label]),
+  [LIST_FIELD.id, LIST_FIELD.label],
+]);
+
 /** The scope students agree to in the v5 terms. */
 export const ADVISOR_SCOPE = "All fields, except the author of anonymous co-op feedback and service feedback.";

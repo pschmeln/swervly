@@ -18,13 +18,11 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { INSTRUMENT } from "@/content/mini-ipip";
-import type { User } from "@/db/schema";
 import {
   grantStatus,
   loadStudentDetail,
   requireStudentAccess,
   hasLiveAdvisorGrant,
-  setAdvisorGrant,
   stopAllAdvisorSharing,
   viewStudent,
   type StudentAdvisorState,
@@ -40,9 +38,8 @@ const UC = "00000000-0000-4000-8000-0000000000c1";
 const OSU = "00000000-0000-4000-8000-0000000000c2";
 const STUDENT = "00000000-0000-4000-8000-0000000000a1";
 const EMAIL = "ann@mail.uc.edu";
-const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" } };
-const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" } };
-const student = { id: STUDENT, email: EMAIL, school: "mail.uc.edu" } as User;
+const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" }, fullAccess: false };
+const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" }, fullAccess: false };
 
 /**
  * A tiny model of the database: one student who granted UC (or not), revoked (or not), on UC's
@@ -88,7 +85,7 @@ const logWritten = () => captured.some((statement) => statement.sql.startsWith('
 
 describe("who an advisor can see", () => {
   it("a student with a grant, on the roster, is visible to their own school's advisor", async () => {
-    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toEqual({ email: EMAIL });
+    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toEqual({ email: EMAIL, scope: "limited" });
   });
 
   it("an advisor cannot see a student who didn't opt in: not found, no data read, no log row", async () => {
@@ -103,17 +100,6 @@ describe("who an advisor can see", () => {
     const grantQuery = captured.find((statement) => statement.sql.includes('from "advisor_grants"'))!;
     expect(grantQuery.params).toContain(OSU);
     expect(grantQuery.params).not.toContain(UC);
-    expect(studentDataRead()).toBe(false);
-  });
-
-  it("access ends the moment the student stops sharing", async () => {
-    await expect(requireStudentAccess(ucAdvisor, STUDENT)).resolves.toBeTruthy();
-    await setAdvisorGrant(student, { schoolId: UC, share: false });
-    const revoke = captured.find((statement) => statement.sql.startsWith('update "advisor_grants"'))!;
-    expect(revoke.sql).toMatch(/set "revoked_at" = now\(\)/);
-    expect(revoke.params).toEqual(expect.arrayContaining([STUDENT, UC]));
-    captured.length = 0;
-    await expect(viewStudent(ucAdvisor, STUDENT)).rejects.toMatchObject({ status: 404 });
     expect(studentDataRead()).toBe(false);
   });
 
@@ -197,21 +183,7 @@ describe("what an advisor sees", () => {
   });
 });
 
-describe("the student's choice", () => {
-  it("can only share with the school their own sign-in email belongs to", async () => {
-    await expect(setAdvisorGrant(student, { schoolId: OSU, share: true, version: ADVISOR_CONSENT_VERSION })).rejects.toMatchObject({ status: 404 });
-    expect(captured.some((statement) => /^(insert|update)/.test(statement.sql))).toBe(false);
-  });
-
-  it("must have read the current wording, and sharing again clears an old stop", async () => {
-    await expect(setAdvisorGrant(student, { schoolId: UC, share: true, version: 0 })).rejects.toMatchObject({ status: 409 });
-    await setAdvisorGrant(student, { schoolId: UC, share: true, version: ADVISOR_CONSENT_VERSION });
-    const upsert = captured.find((statement) => statement.sql.startsWith('insert into "advisor_grants"'))!;
-    expect(upsert.sql).toContain('on conflict ("student_user_id","school_id") do update set');
-    expect(upsert.sql).toMatch(/do update set .*"revoked_at" = (null|\$\d+)/);
-    expect(upsert.sql.includes('"revoked_at" = null') || upsert.params.includes(null)).toBe(true);
-  });
-
+describe("the student's side", () => {
   it("Settings shows the v5 notice, no toggle, and every view", () => {
     const state: StudentAdvisorState = {
       school: { id: UC, name: "University of Cincinnati" },

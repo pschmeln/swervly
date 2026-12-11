@@ -78,10 +78,40 @@ describe("the advisor role check", () => {
       userId: advisor.id,
       displayName: "Pat Lee",
       school: { id: SCHOOL, name: "University of Cincinnati" },
+      // Not a founder email, so no full access (P5).
+      fullAccess: false,
     });
     captured.length = 0;
     await expect(requireApprovedAdvisor({ ...advisor, school: null } as User)).rejects.toMatchObject({ status: 404 });
     expect(captured).toEqual([]);
+  });
+
+  describe("full access follows the founder list and the approved status", () => {
+    // The account's status in the database; the query answers only if it asks for that status.
+    let status: "approved" | "pending" | "revoked";
+    beforeEach(() => {
+      process.env.FOUNDER_EMAILS = "peter@mail.uc.edu";
+      respond = (sql) => {
+        const asked = captured.at(-1)!.params;
+        return sql.includes('"advisor_accounts"."status" = $') && asked.includes(status) ? [["Pat Lee", SCHOOL, "University of Cincinnati"]] : [];
+      };
+    });
+    const founderAdvisor = { ...advisor, email: "Peter@mail.uc.edu", school: "mail.uc.edu" } as User;
+
+    it("a founder email that is approved gets fullAccess: true", async () => {
+      status = "approved";
+      await expect(requireApprovedAdvisor(founderAdvisor)).resolves.toMatchObject({ fullAccess: true });
+    });
+
+    it.each(["pending", "revoked"] as const)("a founder email that is %s gets 404", async (value) => {
+      status = value;
+      await expect(requireApprovedAdvisor(founderAdvisor)).rejects.toMatchObject({ status: 404, code: "not_found" });
+    });
+
+    it("a non-founder that is approved gets fullAccess: false", async () => {
+      status = "approved";
+      await expect(requireApprovedAdvisor(advisor)).resolves.toMatchObject({ fullAccess: false });
+    });
   });
 
   it("an approved advisor whose domain left the school shows as not active", async () => {
