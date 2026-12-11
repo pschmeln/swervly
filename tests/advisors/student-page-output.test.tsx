@@ -114,13 +114,17 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => founder }));
 const { default: AdvisorStudentPage } = await import("@/app/(app)/advisors/students/[id]/page");
 
 /**
- * Every prop of every element in the tree, as JSON. Function components are called to reach what
+ * Every prop of every element in the tree, as JSON, plus every text child. Function components are called to reach what
  * they render (server components); a component that can't be called outside React (a client
  * component with hooks) still has its props recorded, which is what the RSC payload carries.
  */
 async function allProps(node: ReactNode, out: string[] = []): Promise<string[]> {
   if (Array.isArray(node)) {
     for (const child of node) await allProps(child, out);
+    return out;
+  }
+  if (typeof node === "string" || typeof node === "number") {
+    out.push(String(node));
     return out;
   }
   if (!isValidElement(node)) return out;
@@ -141,6 +145,7 @@ async function allProps(node: ReactNode, out: string[] = []): Promise<string[]> 
 
 beforeEach(() => {
   captured.length = 0;
+  ROW.share_free_text = false;
   process.env.FOUNDER_EMAILS = FOUNDER_EMAIL;
 });
 afterEach(() => {
@@ -164,6 +169,13 @@ describe("advisor student page, full-access founder", () => {
       expect(output).not.toContain(PAY);
       expect(output).not.toContain("ZZ-UNSHARED-NOTE-P5");
     }
+  });
+
+  it("the check can fail: a note the student marked as shared DOES appear, in the HTML and in the text blob", async () => {
+    ROW.share_free_text = true;
+    const tree = await AdvisorStudentPage({ params: Promise.resolve({ id: ANN }) });
+    expect(renderToStaticMarkup(tree)).toContain("ZZ-UNSHARED-NOTE-P5");
+    expect((await allProps(tree)).join("\n")).toContain("ZZ-UNSHARED-NOTE-P5");
   });
 
   it("the queries behind it never select pay", async () => {

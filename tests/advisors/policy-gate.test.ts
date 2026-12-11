@@ -158,7 +158,10 @@ describe("every advisor entry point calls the policy gate first", () => {
     for (const { path, text } of pages) {
       const body = text.slice(text.indexOf("export default async function"));
       const firstAwait = body.match(/await\s+([\s\S]{0,80})/)?.[1] ?? "";
-      expect(firstAwait, path).toMatch(/^(requireAdvisorPageUser\(\)|Promise\.all\(\[requireAdvisorPageUser\(\))/);
+      // The gate is the first await: alone, or in a Promise.all whose only other member is the route's
+      // `params` promise (no query can start next to it).
+      expect(firstAwait, path).toMatch(/^(requireAdvisorPageUser\(\)|Promise\.all\(\[requireAdvisorPageUser\(\),\s*params\]\))/);
+      expect(firstAwait, path).not.toMatch(/^Promise\.all\(\[(?!requireAdvisorPageUser\(\),\s*params\])/);
       expect(text, path).not.toMatch(/\brequireUser\(|\brequireOnboardedUser\(/);
     }
   });

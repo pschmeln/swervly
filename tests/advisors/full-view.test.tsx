@@ -286,6 +286,7 @@ describe("who a full-access advisor can see", () => {
 
   it("an approved advisor is not a student: 404 on the detail page and absent from the list", async () => {
     await expect(viewStudent(uc, DAN)).rejects.toMatchObject({ status: 404 });
+    expect(studentDataRead()).toBe(false);
     const page = await schoolStudentPage(uc, { page: 1, caseload: false });
     expect(page.rows.map((row) => row.id)).not.toContain(DAN);
   });
@@ -323,10 +324,12 @@ describe("who a full-access advisor can see", () => {
   it("student below v5 without an old grant gets 404", async () => {
     await expect(viewStudent(uc, CAT)).rejects.toMatchObject({ status: 404 });
     expect(world.log).toHaveLength(0);
+    expect(studentDataRead()).toBe(false);
   });
 
   it("non-founder advisor: today's behaviour, a same-school v5 student without a grant is 404 and nothing full is queried", async () => {
     await expect(viewStudent(ucLimited, ANN)).rejects.toMatchObject({ status: 404 });
+    expect(studentDataRead()).toBe(false);
     expect(captured.some((statement) => statement.sql.includes('"school_domains"."domain" = "users"."school"'))).toBe(false);
     await expect(schoolStudentPage(ucLimited, { page: 1, caseload: false })).rejects.toMatchObject({ status: 404 });
   });
@@ -406,6 +409,19 @@ describe("whole-school list", () => {
     expect(inserts()).toHaveLength(2);
   });
 
+  it("dedupe window: nothing new after 1 hour, a new row after 25 hours", async () => {
+    await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(world.log).toHaveLength(1);
+    const logged = () => captured.filter((statement) => statement.sql.includes('insert into "advisor_view_log"')).length;
+    world.now += 3600_000;
+    await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(world.log).toHaveLength(1); // no second row; the statement itself ran but its "not exists" skipped the student
+    expect(logged()).toBe(2);
+    world.now += 24 * 3600_000; // 25 hours after the first row
+    await schoolStudentPage(uc, { page: 1, caseload: false });
+    expect(world.log).toHaveLength(2);
+  });
+
   it("after 24 hours the same listing is logged again; a different advisor is logged separately", async () => {
     await schoolStudentPage(uc, { page: 1, caseload: false });
     world.now += 25 * 3600_000;
@@ -481,6 +497,16 @@ describe("source guards", () => {
       const text = codeOnly(readFileSync(path, "utf8"));
       expect(text, path).not.toMatch(/coop_feedback|coopFeedback|coop-feedback\/|service.?feedback|serviceFeedback/i);
     }
+  });
+
+  it("read.ts (Ziang's contract file) never reads coop or service feedback tables", () => {
+    const text = codeOnly(readFileSync("src/features/action/read.ts", "utf8"));
+    // No import of the feedback tables from the schema, and no SQL that names them as tables.
+    const schemaImports = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@\/db\/schema["']/g)].map((match) => match[1]!).join(",");
+    expect(schemaImports).not.toMatch(/\b(coopFeedback|feedback|serviceFeedback)\b/);
+    expect(text).not.toMatch(/coop_feedback/);
+    expect(text).not.toMatch(/\b(from|join|into|update)\s+"?feedback"?/i);
+    expect(text).not.toMatch(/\.(from|innerJoin|leftJoin)\(\s*(coopFeedback|feedback|serviceFeedback)\b/);
   });
 
   it("users.school is written only by ensureUser at sign-up", () => {
