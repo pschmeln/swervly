@@ -13,11 +13,15 @@ import {
   type CareerAtlasAnswer,
   type CareerAtlasMark,
   assessments,
+  communityHelpful,
+  communityReports,
   employers,
+  feedback,
   majorSubmissions,
   profiles,
   reviews,
   rotations,
+  skills,
   users,
   type PointsLedger,
   type Assessment,
@@ -372,6 +376,18 @@ export type AccountExport = {
   advisor: Awaited<ReturnType<typeof exportAdvisor>>;
   /** AI calls, the person's advisor-assistant messages, and anonymous co-op feedback they wrote. Migration 0015. */
   aiAndFeedback: AiAndFeedbackExport;
+  /** Feedback this person sent to the Swervly team. */
+  teamFeedback: CallerOwnedRows["teamFeedback"];
+  /** Majors this person submitted, whatever the moderation status. */
+  majorSubmissions: CallerOwnedRows["majorSubmissions"];
+  /** Helpful marks this person gave. */
+  helpfulMarks: CallerOwnedRows["helpfulMarks"];
+  /** Reports this person submitted. No reporter id and no moderator fields. */
+  reportsSubmitted: CallerOwnedRows["reportsSubmitted"];
+  /** Employers this person added that are still pending. */
+  pendingEmployers: CallerOwnedRows["pendingEmployers"];
+  /** Skills this person added that are still pending. */
+  pendingSkills: CallerOwnedRows["pendingSkills"];
 };
 
 type AiAndFeedbackExport = {
@@ -407,6 +423,130 @@ async function exportCareerAtlas(userId: string): Promise<AccountExport["careerA
     // Kept separate from the main export so a database without migration 0007 still exports everything else.
     return { marks: [], answers: [] };
   }
+}
+
+/** One section of the caller's own rows. A missing table (42P01) is an empty list. Any other error fails the export. */
+async function exportSection<T>(query: Parameters<typeof db.batch>[0][number]): Promise<T[]> {
+  try {
+    const [rows] = await db.batch([query]);
+    return rows as T[];
+  } catch (error) {
+    if (isUndefinedTable(error)) return [];
+    throw error;
+  }
+}
+
+export function teamFeedbackExportQuery(userId: string) {
+  return db
+    .select({
+      id: feedback.id,
+      page: feedback.page,
+      message: feedback.message,
+      createdAt: feedback.createdAt,
+    })
+    .from(feedback)
+    .where(eq(feedback.userId, userId))
+    .orderBy(asc(feedback.createdAt), asc(feedback.id));
+}
+
+export function majorSubmissionsExportQuery(userId: string) {
+  return db
+    .select({
+      id: majorSubmissions.id,
+      rawName: majorSubmissions.rawName,
+      normalizedName: majorSubmissions.normalizedName,
+      status: majorSubmissions.status,
+      catalogId: majorSubmissions.catalogId,
+      mergedIntoName: majorSubmissions.mergedIntoName,
+      createdAt: majorSubmissions.createdAt,
+      updatedAt: majorSubmissions.updatedAt,
+    })
+    .from(majorSubmissions)
+    .where(eq(majorSubmissions.userId, userId))
+    .orderBy(asc(majorSubmissions.createdAt), asc(majorSubmissions.id));
+}
+
+export function helpfulMarksExportQuery(userId: string) {
+  return db
+    .select({
+      id: communityHelpful.id,
+      postId: communityHelpful.postId,
+      commentId: communityHelpful.commentId,
+      createdAt: communityHelpful.createdAt,
+    })
+    .from(communityHelpful)
+    .where(eq(communityHelpful.userId, userId))
+    .orderBy(asc(communityHelpful.createdAt), asc(communityHelpful.id));
+}
+
+/** The caller's own reports only. reporterUserId is omitted so another reporter's id is never selected. */
+export function reportsSubmittedExportQuery(userId: string) {
+  return db
+    .select({
+      id: communityReports.id,
+      postId: communityReports.postId,
+      commentId: communityReports.commentId,
+      reason: communityReports.reason,
+      createdAt: communityReports.createdAt,
+      resolvedAt: communityReports.resolvedAt,
+    })
+    .from(communityReports)
+    .where(eq(communityReports.reporterUserId, userId))
+    .orderBy(asc(communityReports.createdAt), asc(communityReports.id));
+}
+
+export function pendingEmployersExportQuery(userId: string) {
+  return db
+    .select({
+      id: employers.id,
+      name: employers.name,
+      normalizedName: employers.normalizedName,
+      industry: employers.industry,
+      city: employers.city,
+      status: employers.status,
+      createdAt: employers.createdAt,
+    })
+    .from(employers)
+    .where(and(eq(employers.createdByUserId, userId), eq(employers.status, "pending")))
+    .orderBy(asc(employers.createdAt), asc(employers.id));
+}
+
+export function pendingSkillsExportQuery(userId: string) {
+  return db
+    .select({
+      id: skills.id,
+      name: skills.name,
+      normalizedName: skills.normalizedName,
+      kind: skills.kind,
+      status: skills.status,
+      createdAt: skills.createdAt,
+    })
+    .from(skills)
+    .where(and(eq(skills.createdByUserId, userId), eq(skills.status, "pending")))
+    .orderBy(asc(skills.createdAt), asc(skills.id));
+}
+
+export type CallerOwnedRows = {
+  teamFeedback: Awaited<ReturnType<typeof teamFeedbackExportQuery>>;
+  majorSubmissions: Awaited<ReturnType<typeof majorSubmissionsExportQuery>>;
+  helpfulMarks: Awaited<ReturnType<typeof helpfulMarksExportQuery>>;
+  reportsSubmitted: Awaited<ReturnType<typeof reportsSubmittedExportQuery>>;
+  pendingEmployers: Awaited<ReturnType<typeof pendingEmployersExportQuery>>;
+  pendingSkills: Awaited<ReturnType<typeof pendingSkillsExportQuery>>;
+};
+
+/** Feedback, major submissions, Helpful marks, reports, and pending employers and skills for this user only. */
+export async function exportCallerOwnedRows(userId: string): Promise<CallerOwnedRows> {
+  const [teamFeedback, majorSubmissions, helpfulMarks, reportsSubmitted, pendingEmployers, pendingSkills] =
+    await Promise.all([
+      exportSection<CallerOwnedRows["teamFeedback"][number]>(teamFeedbackExportQuery(userId)),
+      exportSection<CallerOwnedRows["majorSubmissions"][number]>(majorSubmissionsExportQuery(userId)),
+      exportSection<CallerOwnedRows["helpfulMarks"][number]>(helpfulMarksExportQuery(userId)),
+      exportSection<CallerOwnedRows["reportsSubmitted"][number]>(reportsSubmittedExportQuery(userId)),
+      exportSection<CallerOwnedRows["pendingEmployers"][number]>(pendingEmployersExportQuery(userId)),
+      exportSection<CallerOwnedRows["pendingSkills"][number]>(pendingSkillsExportQuery(userId)),
+    ]);
+  return { teamFeedback, majorSubmissions, helpfulMarks, reportsSubmitted, pendingEmployers, pendingSkills };
 }
 
 export async function exportAccount(userId: string): Promise<AccountExport> {
@@ -446,6 +586,7 @@ export async function exportAccount(userId: string): Promise<AccountExport> {
     points: pointRows,
     advisor: await exportAdvisor(userId),
     aiAndFeedback: await exportAiAndFeedback(userId),
+    ...(await exportCallerOwnedRows(userId)),
     assessments: assessmentRows,
     rotations: rotationRows.map((row) => ({
       ...row.rotation,
@@ -470,43 +611,42 @@ export async function deleteAccount(user: User): Promise<void> {
     throw failure;
   }
 
-  // Clerk first. If this fails nothing is deleted, so the student can retry and
-  // /privacy stays true. Deleting the rows first would leave a working login
-  // behind a page that says the sign-in account is gone.
+  // Rows first, in one batch, so a database failure removes nothing and Clerk is never called.
+  // The users delete cascades this person's profile, quiz, co-ops, reviews, points, feedback,
+  // major submissions, Helpful marks, and reports. Pending employers and skills stay, with
+  // created_by_user_id set null. Driver errors can include the SQL text, so a failure is
+  // logged as the user id only.
+  try {
+    await db.batch([...communityAccountDeletion(user.id), db.delete(users).where(eq(users.id, user.id))]);
+  } catch {
+    const failure = new ApiError(
+      500,
+      "delete_failed",
+      "We could not delete your account. Nothing was removed. Please try again, or email support@swervly.com.",
+    );
+    reportFailure("account_rows_delete_failed", user.id, { error: failure, status: failure.status });
+    throw failure;
+  }
+
+  // The rows are gone. A Clerk 404 is the end state we want. Any other Clerk failure leaves
+  // the sign-in in place; the next sign-in creates an empty account, and a retry deletes that.
+  // The report detail is the Clerk error code only.
   try {
     const client = await clerkClient();
     await client.users.deleteUser(user.clerkId);
   } catch (error) {
-    // Already absent in Clerk is the end state we want, so carry on to the rows.
     const alreadyGone = isClerkAPIResponseError(error) && error.status === 404;
     if (!alreadyGone) {
       const failure = new ApiError(
         502,
         "delete_failed",
-        "We could not delete your sign-in account, so nothing was removed. Please try again, or email support@swervly.com.",
+        "Your account data was deleted, but we could not delete your sign-in account. Please try again, or email support@swervly.com.",
       );
-      reportFailure("clerk_delete_failed", clerkErrorCode(error), {
+      reportFailure("clerk_delete_after_rows_failed", clerkErrorCode(error), {
         error: failure,
         status: failure.status,
       });
       throw failure;
     }
-  }
-
-  // The sign-in account is gone. This cascades to profile, assessments,
-  // rotations, reviews, and this user's points_ledger rows. Awards that name
-  // this user as the friend stay, with referred_user_id set null. Driver errors
-  // can include the SQL text, so a failure is logged as the user id only.
-  try {
-    // Community first (D11), in one batch with the users row so nothing is left half done.
-    await db.batch([...communityAccountDeletion(user.id), db.delete(users).where(eq(users.id, user.id))]);
-  } catch {
-    const failure = new ApiError(
-      500,
-      "delete_incomplete",
-      "Your sign-in account was deleted, but some of your data may remain. Email support@swervly.com and we will remove the rest.",
-    );
-    reportFailure("account_rows_delete_failed", user.id, { error: failure, status: failure.status });
-    throw failure;
   }
 }

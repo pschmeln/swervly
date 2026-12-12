@@ -189,6 +189,12 @@ export const resolveUser = cache(async (): Promise<GateResult> => {
 
     // Email is not a default session claim. Fetch it once, when creating the row.
     const clerkUser = await (await clerkClient()).users.getUser(clerkId);
+    // Before ensureUser, so an unverified account gets no row, invite, sign-up event, or orphan reclaim.
+    const primary = clerkUser.primaryEmailAddress;
+    if (primary?.verification?.status !== "verified") {
+      reportFailure("email_unverified", primary ? "unverified" : "no_primary");
+      return { status: "not_eligible" };
+    }
     const email = clerkUser.primaryEmailAddress?.emailAddress.trim().toLowerCase() ?? "";
     if (!email || !isAllowedEmail(email)) return { status: "not_eligible" };
 
