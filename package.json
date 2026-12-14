@@ -9,7 +9,7 @@
     "lint": "eslint",
     "check": "tsc --noEmit && eslint . && vitest run --passWithNoTests && next build",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/db-migrate-blocked.mjs",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
