@@ -3,8 +3,8 @@ import { PageShell } from "@/components/ui";
 import { advisorCoopFeedback, requireFeedbackAdvisor } from "@/features/coop-feedback/advisor";
 import { AdvisorFeedbackPage } from "@/features/coop-feedback/components/advisor-feedback";
 import type { AdvisorFeedbackView } from "@/features/coop-feedback/release";
+import { requireAdvisorPageUser } from "@/features/advisors/page-gate";
 import { ApiError } from "@/lib/api";
-import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Co-op feedback" };
 
@@ -13,7 +13,7 @@ export const metadata = { title: "Co-op feedback" };
  * ADVISOR_FULL_ACCESS (L3). Anyone else gets a plain 404.
  */
 export default async function AdvisorFeedbackRoute() {
-  const user = await requireUser();
+  const user = await requireAdvisorPageUser();
   let view: AdvisorFeedbackView;
   try {
     view = await advisorCoopFeedback(await requireFeedbackAdvisor(user));

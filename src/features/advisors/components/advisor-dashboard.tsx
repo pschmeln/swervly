@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Card } from "@/components/ui";
 import { focusRing } from "@/components/ui/focus-ring";
 import { ROUTES } from "@/lib/constants";
+import type { StudentListPage } from "@/features/advisors/access";
 import type { AdvisorDashboard, GroupStats, SafeCount } from "@/features/advisors/roster";
+import { NO_CASELOAD_STUDENTS } from "@/features/advisors/copy";
 import { RosterManager } from "./roster-manager";
 
 export const FEWER_THAN_TWO = "Fewer than 2";
@@ -14,6 +16,77 @@ export const STUDENTS_NOTE =
   "Roster students who chose to share their details with your school's advisors. Opening one is shown to that student, with your name and the date.";
 export const NO_STUDENTS = "No student on your roster is sharing with your school's advisors yet.";
 export const ROSTER_OFF = "Roster upload isn't turned on yet. The founders need to finish setting it up.";
+export const LIST_NOTE =
+  "Students who signed up with your school's email and agreed to the current terms. Each student's log shows that their email appeared in your list (once a day at most). Opening a student is logged every time.";
+export const NO_SCHOOL_STUDENTS = "No students to show here yet.";
+export const CASELOAD_OFF = "My caseload needs the roster, which isn't turned on yet.";
+
+const linkClass = `inline-flex min-h-12 items-center font-medium underline ${focusRing}`;
+
+function listHref(caseload: boolean, page: number): string {
+  const params = new URLSearchParams();
+  if (caseload) params.set("caseload", "1");
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `${ROUTES.advisors}?${query}` : ROUTES.advisors;
+}
+
+/** Full access (P5): one page of 100, email plus a caseload marker. Plain links, never prefetched. */
+function SchoolStudentList({ list }: { list: StudentListPage }) {
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Students at your school</h2>
+      <p className="mt-1 text-sm text-neutral-700">{LIST_NOTE}</p>
+      <nav aria-label="Which students" className="mt-2 flex flex-wrap gap-x-4">
+        {[
+          { label: "All students", caseload: false },
+          { label: "My caseload", caseload: true },
+        ].map((tab) =>
+          tab.caseload === list.caseload ? (
+            <span key={tab.label} aria-current="page" className="inline-flex min-h-12 items-center font-semibold text-ink">
+              {tab.label}
+            </span>
+          ) : (
+            <Link key={tab.label} href={listHref(tab.caseload, 1)} prefetch={false} className={linkClass}>
+              {tab.label}
+            </Link>
+          ),
+        )}
+      </nav>
+      {list.caseload && !list.caseloadAvailable ? (
+        <p className="mt-3 text-neutral-800">{CASELOAD_OFF}</p>
+      ) : list.rows.length === 0 ? (
+        <p className="mt-3 text-neutral-800">{list.caseload ? NO_CASELOAD_STUDENTS : NO_SCHOOL_STUDENTS}</p>
+      ) : (
+        <ul className="mt-2 grid gap-1">
+          {list.rows.map((student) => (
+            <li key={student.id} className="flex flex-wrap items-center gap-x-2">
+              <Link href={ROUTES.advisorStudent.replace("[id]", student.id)} prefetch={false} className={`${linkClass} break-all`}>
+                {student.email}
+              </Link>
+              {!list.caseload && student.onCaseload ? <span className="text-sm text-neutral-600">My caseload</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.page > 1 || list.hasNext ? (
+        <nav aria-label="Pages" className="mt-3 flex flex-wrap items-center gap-x-4">
+          {list.page > 1 ? (
+            <Link href={listHref(list.caseload, list.page - 1)} prefetch={false} className={linkClass}>
+              Previous
+            </Link>
+          ) : null}
+          <span className="text-sm text-neutral-700">Page {list.page}</span>
+          {list.hasNext ? (
+            <Link href={listHref(list.caseload, list.page + 1)} prefetch={false} className={linkClass}>
+              Next
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+    </Card>
+  );
+}
 
 function show(value: SafeCount): string {
   return value === null ? FEWER_THAN_TWO : String(value);
@@ -72,6 +145,7 @@ export function AdvisorDashboardView({ dashboard }: { dashboard: AdvisorDashboar
         <h2 className="text-lg font-semibold">Your roster</h2>
         {dashboard.rosterEnabled ? <RosterManager rosterSize={dashboard.rosterSize} /> : <p className="mt-2 text-neutral-800">{ROSTER_OFF}</p>}
       </Card>
+      {dashboard.studentList ? <SchoolStudentList list={dashboard.studentList} /> : (
       <Card>
         <h2 className="text-lg font-semibold">Students sharing with you</h2>
         <p className="mt-1 text-sm text-neutral-700">{STUDENTS_NOTE}</p>
@@ -89,6 +163,7 @@ export function AdvisorDashboardView({ dashboard }: { dashboard: AdvisorDashboar
           </ul>
         )}
       </Card>
+      )}
       <StatsBlock title="Your roster" note={ROSTER_STATS_NOTE} stats={dashboard.roster} studentsLabel="Sharing with your school's advisors" />
       <StatsBlock title="Your whole school" note={SCHOOL_STATS_NOTE} stats={dashboard.school} studentsLabel="Signed up" />
     </div>

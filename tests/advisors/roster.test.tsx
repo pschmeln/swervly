@@ -33,7 +33,7 @@ import { emailHashSecret, emailHmac } from "@/lib/email-hash";
 
 const SECRET = "test-secret-that-is-long-enough-1234567890";
 const SCHOOL = "00000000-0000-4000-8000-00000000005c";
-const advisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: SCHOOL, name: "University of Cincinnati" } };
+const advisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: SCHOOL, name: "University of Cincinnati" }, fullAccess: false };
 
 beforeEach(() => {
   captured.length = 0;
@@ -165,12 +165,12 @@ describe("stats", () => {
 
   it("renders withheld numbers as 'Fewer than 2', says when the roster is off, and shows no addresses", () => {
     const empty: GroupStats = { students: null, onboarded: null, quizDone: null, reviewed: null, topDirections: [], topCompanies: [] };
-    const html = renderToStaticMarkup(<AdvisorDashboardView dashboard={{ rosterEnabled: false, rosterSize: 0, roster: empty, school: { ...empty, students: 12 }, students: [] }} />);
+    const html = renderToStaticMarkup(<AdvisorDashboardView dashboard={{ rosterEnabled: false, rosterSize: 0, roster: empty, school: { ...empty, students: 12 }, students: [], studentList: null }} />);
     expect(html).toContain(FEWER_THAN_TWO);
     expect(html).toContain(ROSTER_OFF.split("'")[0]!);
     expect(html).toContain(">12<");
     expect(html).not.toContain("@");
-    const on = renderToStaticMarkup(<AdvisorDashboardView dashboard={{ rosterEnabled: true, rosterSize: 5, roster: empty, school: empty, students: [] }} />);
+    const on = renderToStaticMarkup(<AdvisorDashboardView dashboard={{ rosterEnabled: true, rosterSize: 5, roster: empty, school: empty, students: [], studentList: null }} />);
     expect(on).toContain("5 emails on your roster");
   });
 });
