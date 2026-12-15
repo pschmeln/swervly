@@ -25,7 +25,9 @@ export default async function ActionPage({
   const pursuing = source === "api" ? await pursuingForDisplay(user.id) : previewPursuing(preview);
   const initial = source === "api" ? ({ status: "loading" } as const) : previewLoad(preview);
   const setup = source === "api" ? await loadPlanSetup(user.id) : null;
-  const showDashboard = source !== "api" || (setup?.hasActivePlan ?? false);
+  // Hide the current plan only after setup loaded and this student has no active plan.
+  // A missing setup, including a missing 0016 column, keeps ActionDashboard on the page.
+  const showDashboard = setup?.available !== true || setup.hasActivePlan;
 
   return (
     <PageShell title="My plan" description="Confirm your direction, set a timeframe, and rate your skills." width="wide">

@@ -18,9 +18,65 @@ import {
 } from "@/features/action/setup-rules";
 import { ApiError } from "@/lib/api";
 import { isUndefinedTable } from "@/lib/db-errors";
+import { errorChain } from "@/lib/failure-chain";
+
+/** Columns migration 0016 adds to action_plans. Older columns must still surface as errors. */
+const ACTION_PLAN_0016_COLUMNS = new Set([
+  "kind",
+  "occupation_id",
+  "target_skill_ids",
+  "hours_per_week",
+  "total_weeks",
+  "budget_usd",
+  "style_profile",
+  "summary",
+  "why",
+  "deliverable",
+  "materials",
+  "safety_note",
+  "completion",
+  "proof_url",
+  "resume_bullets",
+  "started_at",
+  "completed_at",
+  "adjustment_count",
+  "prompt_version",
+  "model",
+  "feedback_dismissed_at",
+]);
+
+const SETUP_ONLY_TABLE = new Set(["student_skills", "action_skills", "occupation_skills"]);
+
+/**
+ * A missing 0016 column (SQLSTATE 42703). This stays off isMissingActionRelation so an
+ * account export still throws instead of replacing saved plans with an empty list.
+ */
+function isMissingSetupColumn(error: unknown): boolean {
+  const chain = errorChain(error);
+  const undefinedColumn = chain.some((part) => {
+    if (typeof part === "object" && part !== null && (part as { code?: unknown }).code === "42703") return true;
+    return part instanceof Error && /\b42703\b/.test(part.message);
+  });
+  if (!undefinedColumn) return false;
+  for (const part of chain) {
+    if (!(part instanceof Error)) continue;
+    const match = /column\s+"([^"]+)"\s+of\s+relation\s+"([^"]+)"\s+does not exist/i.exec(part.message);
+    const column = match?.[1];
+    const relation = match?.[2];
+    if (!column || !relation) continue;
+    if (relation === "action_plans") return ACTION_PLAN_0016_COLUMNS.has(column);
+    if (SETUP_ONLY_TABLE.has(relation)) return true;
+  }
+  return false;
+}
 
 function setupUnavailable(error: unknown): boolean {
-  return isUndefinedTable(error) || isMissingActionRelation(error) || isMissingOptionalActionTable(error);
+  return (
+    isMissingSetupColumn(error) ||
+    isUndefinedTable(error) ||
+    isMissingActionRelation(error) ||
+    isMissingOptionalActionTable(error)
+  );
 }
 
 function failUnavailable(error: unknown): never {
@@ -91,6 +147,9 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
   try {
     saved = await readRatings(userId);
   } catch (error) {
+    // A missing skills table can leave ratings empty. A missing 0016 column cannot:
+    // the page would otherwise throw and hide the current plan.
+    if (isMissingSetupColumn(error)) return unavailableSetup();
     if (!setupUnavailable(error)) throw error;
   }
 

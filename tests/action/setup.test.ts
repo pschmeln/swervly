@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chosenDirectionView } from "@/features/direction/chosen";
 import { groupSkillsByFamily, setupResume, skillsComplete, timeframeTotal } from "@/features/action/setup-rules";
@@ -252,6 +253,78 @@ describe("My plan setup", () => {
     }
     expect(memoryRows("student_skills")).toEqual(beforeSkills);
     expect(memoryRows("action_plans")).toEqual(beforePlans);
+  });
+
+  it("treats a missing 0016 column as setup unavailable and does not throw", async () => {
+    const beforeSkills = memoryRows("student_skills");
+    const beforePlans = memoryRows("action_plans");
+    const missing = Object.assign(
+      new Error('column "hours_per_week" of relation "action_plans" does not exist'),
+      { code: "42703" },
+    );
+    const select = db.select.bind(db);
+    let seen = 0;
+    vi.spyOn(db, "select").mockImplementation((fields?: Record<string, unknown>) => {
+      seen += 1;
+      if (seen === 1) return select(fields);
+      throw missing;
+    });
+    try {
+      await expect(loadPlanSetup(USER_B)).resolves.toMatchObject({ available: false, skills: [] });
+      seen = 0;
+      await expect(saveSetupDirection(USER_B)).rejects.toMatchObject({ status: 503, code: "action_unavailable" });
+      seen = 0;
+      await expect(saveSetupRatings(USER_B, { ratings: [] })).rejects.toMatchObject({
+        status: 503,
+        code: "action_unavailable",
+      });
+    } finally {
+      vi.mocked(db.select).mockRestore();
+    }
+    vi.spyOn(db, "select").mockImplementation(() => {
+      throw missing;
+    });
+    try {
+      await expect(saveSetupTimeframe(USER_B, { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 50 })).rejects.toMatchObject({
+        status: 503,
+        code: "action_unavailable",
+      });
+    } finally {
+      vi.mocked(db.select).mockRestore();
+    }
+    expect(memoryRows("student_skills")).toEqual(beforeSkills);
+    expect(memoryRows("action_plans")).toEqual(beforePlans);
+  });
+
+  it("still throws from setup and export when an older action_plans column is missing", async () => {
+    const missing = Object.assign(new Error('column "goal_title" of relation "action_plans" does not exist'), {
+      code: "42703",
+    });
+    const select = db.select.bind(db);
+    let seen = 0;
+    vi.spyOn(db, "select").mockImplementation((fields?: Record<string, unknown>) => {
+      seen += 1;
+      if (seen === 1) return select(fields);
+      throw missing;
+    });
+    try {
+      await expect(loadPlanSetup(USER_B)).rejects.toThrow(/goal_title/);
+    } finally {
+      vi.mocked(db.select).mockRestore();
+    }
+    vi.spyOn(db, "batch").mockRejectedValueOnce(missing);
+    try {
+      await expect(exportActionData(USER_B)).rejects.toThrow(/goal_title/);
+    } finally {
+      vi.mocked(db.batch).mockRestore();
+    }
+  });
+
+  it("the action page still contains ActionDashboard", () => {
+    const text = readFileSync("src/app/(app)/action/page.tsx", "utf8");
+    expect(text).toContain("ActionDashboard");
+    expect(text).toContain("<PlanSetup");
+    expect(text).toContain("setup?.available !== true || setup.hasActivePlan");
   });
 
   it("keeps saved plans in the export when a 0016 table is missing", async () => {
