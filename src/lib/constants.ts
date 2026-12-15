@@ -82,6 +82,8 @@ export const ROUTES = {
   advisorStopSharing: "/api/advisors/stop-sharing",
   advisorStudent: "/advisors/students/[id]",
   advisorFeedback: "/advisors/feedback",
+  advisorAssistant: "/advisors/assistant",
+  advisorAssistantApi: "/api/advisors/assistant",
   advisorFeedbackHide: "/api/advisors/feedback/[id]/hide",
   coopFeedback: "/coop-feedback",
   coopFeedbackApi: "/api/coop-feedback",
