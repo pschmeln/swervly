@@ -79,9 +79,12 @@ function whole(value: string, min: number, max: number): number | null {
   return number;
 }
 
-export function PlanSetup({ initial }: { initial: PlanSetupView }) {
+export function PlanSetup({ initial, startStep }: { initial: PlanSetupView; startStep?: SetupStep }) {
   const [view, setView] = useState(initial);
-  const [screen, setScreen] = useState<Screen>(initial.finished ? "saved" : initial.resumeStep);
+  // Start-next opens step 2 with the saved timeframe. Step 1 still wins when direction is unconfirmed.
+  const [screen, setScreen] = useState<Screen>(
+    startStep === 2 && initial.resumeStep !== 1 ? 2 : initial.finished ? "saved" : initial.resumeStep,
+  );
   const [skills, setSkills] = useState(initial.skills);
   const [hours, setHours] = useState(String(initial.draft?.hoursPerWeek ?? 6));
   const [weeks, setWeeks] = useState(String(initial.draft?.totalWeeks ?? 8));
