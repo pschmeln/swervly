@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { PageShell } from "@/components/ui";
+import { Button, PageShell } from "@/components/ui";
 import { db } from "@/db";
 import { employers, majorSubmissions, skills } from "@/db/schema";
 import { SKILL_CATALOG } from "@/content/skills";
@@ -13,6 +13,7 @@ import { ModerationQueue } from "@/features/community/components/moderation-queu
 import { loadModerationQueue } from "@/features/community/moderation";
 import { FounderQueue } from "@/features/moderation/founder-queue";
 import { requireUser } from "@/lib/auth";
+import { ROUTES } from "@/lib/constants";
 import { isFounderEmail } from "@/lib/founders";
 
 export const metadata = { title: "Review queue" };
@@ -43,6 +44,9 @@ export default async function FoundersPage() {
         New companies, skills, and custom majors stay private to the student who added them until you approve them.
         Check this once a day.
       </p>
+      <Button href={ROUTES.foundersFeedback} variant="secondary" className="w-full sm:w-auto">
+        Service feedback
+      </Button>
       <ModerationQueue reported={community.reported} hidden={community.hidden} />
       <FounderAdvisors schools={advisorOverview.schools} advisors={advisorOverview.advisors} />
       <MajorQueue
