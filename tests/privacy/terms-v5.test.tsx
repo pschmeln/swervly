@@ -237,6 +237,12 @@ describe("v5 copy stays true before P5 and the lawyer", () => {
     expect(privacy).toContain("Swervly will use your");
     expect(privacy).toContain("advisors will be able to ask");
     // Sign-up: project-helper chats, personalization and AI are all future.
+    // Check-ins are not stored today; weekly check-ins are listed only once that feature exists.
+    const availableAt = DATA_USE_CONSENT_LABEL.indexOf("When those features are available");
+    const storedToday = DATA_USE_CONSENT_LABEL.slice(0, availableAt);
+    const whenAvailable = DATA_USE_CONSENT_LABEL.slice(availableAt);
+    expect(storedToday).not.toMatch(/check-ins/);
+    expect(whenAvailable).toContain("my weekly check-ins");
     expect(DATA_USE_CONSENT_LABEL).toContain("my project-helper chats will be stored too");
     expect(DATA_USE_CONSENT_LABEL).toContain("Swervly will use my quiz results and skill ratings to personalize my projects");
     expect(DATA_USE_CONSENT_LABEL).toContain("features that use AI will send");

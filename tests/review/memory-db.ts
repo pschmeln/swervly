@@ -19,7 +19,20 @@ import {
  */
 
 type MemoryRow = Record<string, unknown>;
-type MemoryTable = "users" | "employers" | "rotations" | "reviews" | "schools" | "school_domains" | "coop_feedback" | "advisor_accounts";
+type MemoryTable =
+  | "users"
+  | "employers"
+  | "rotations"
+  | "reviews"
+  | "feedback"
+  | "major_submissions"
+  | "community_helpful"
+  | "community_reports"
+  | "skills"
+  | "schools"
+  | "school_domains"
+  | "coop_feedback"
+  | "advisor_accounts";
 type Scope = Record<string, MemoryRow>;
 
 type Part =
@@ -42,6 +55,11 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   employers: [],
   rotations: [],
   reviews: [],
+  feedback: [],
+  major_submissions: [],
+  community_helpful: [],
+  community_reports: [],
+  skills: [],
   schools: [],
   school_domains: [],
   coop_feedback: [],
@@ -350,6 +368,11 @@ export function resetMemory(): void {
   tables.employers = [];
   tables.rotations = [];
   tables.reviews = [];
+  tables.feedback = [];
+  tables.major_submissions = [];
+  tables.community_helpful = [];
+  tables.community_reports = [];
+  tables.skills = [];
   tables.schools = [];
   tables.school_domains = [];
   tables.coop_feedback = [];

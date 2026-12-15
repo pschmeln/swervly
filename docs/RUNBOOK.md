@@ -730,6 +730,6 @@ For every new migration, in this order:
 3. Apply it to **production**.
 4. Merge the pull request.
 
-Apply means the same thing everywhere: run the file's statements (split at `--> statement-breakpoint`) in one transaction, and insert its row into `drizzle.__drizzle_migrations` with the file's sha256 hash and the journal's `when` value. `npm run db:migrate` does exactly this. A wrong `created_at` makes a later `db:migrate` try the migration again.
+Apply means the same thing everywhere: run the file's statements (split at `--> statement-breakpoint`) in one transaction, and insert its row into `drizzle.__drizzle_migrations` with the file's sha256 hash and the journal's `when` value. `npm run db:migrate` used to do this; it is blocked while 0016 is pending, so follow `reviews/ziang/z2/MIGRATION_EXECUTION_CONTRACT.md` instead. A wrong `created_at` makes a later `db:migrate` try the migration again.
 
 To check that a branch matches production, compare `information_schema.columns`, `pg_constraint` and the `created_at` list in `drizzle.__drizzle_migrations` on both.
