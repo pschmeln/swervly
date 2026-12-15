@@ -7,9 +7,14 @@ import {
   employers,
   feedback,
   majorSubmissions,
+  projectChatMessages,
+  projectCheckins,
+  serviceFeedback,
   skills,
+  studentSkills,
   type User,
 } from "@/db/schema";
+import { exportActionData } from "@/features/action/server";
 import { exportCallerOwnedRows } from "@/features/profile/server";
 import { PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
 import { db as memoryDb, memoryUsers, resetMemory, seedMemory } from "../review/memory-db";
@@ -69,6 +74,18 @@ const ids = {
   skillA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6",
   skillBPending: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb9",
   skillBApproved: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb11",
+  planA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa12",
+  planB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb12",
+  taskA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa13",
+  taskB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb13",
+  progressA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa14",
+  progressB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb14",
+  chatA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa15",
+  chatB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb15",
+  checkinA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa16",
+  checkinB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb16",
+  serviceA: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa17",
+  serviceB: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb17",
 } as const;
 
 function userRow(id: string, clerkId: string, email: string): User {
@@ -183,6 +200,84 @@ function seedBoth() {
     skill(ids.skillBPending, "Skill B", "pending", USER_B),
     skill(ids.skillBApproved, "Skill B approved", "approved", USER_B),
   ]);
+  seedMemory("action_plans", [
+    { id: ids.planA, userId: USER_A, goalTitle: "plan-title-a", createdAt: "2026-04-01T00:00:00.000Z" },
+    { id: ids.planB, userId: USER_B, goalTitle: "plan-title-b", createdAt: "2026-04-02T00:00:00.000Z" },
+  ]);
+  seedMemory("action_tasks", [
+    { id: ids.taskA, planId: ids.planA, userId: USER_A, title: "task-title-a", sortOrder: 1 },
+    { id: ids.taskB, planId: ids.planB, userId: USER_B, title: "task-title-b", sortOrder: 1 },
+  ]);
+  seedMemory("action_skill_progress", [
+    { id: ids.progressA, planId: ids.planA, userId: USER_A, skillName: "progress-name-a" },
+    { id: ids.progressB, planId: ids.planB, userId: USER_B, skillName: "progress-name-b" },
+  ]);
+  seedMemory("student_skills", [
+    { userId: USER_A, skillId: "skill-only-a", rating: 2, source: "self", updatedAt: "2026-04-01T00:00:00.000Z" },
+    { userId: USER_B, skillId: "skill-only-b", rating: 4, source: "project", updatedAt: "2026-04-02T00:00:00.000Z" },
+  ]);
+  seedMemory("project_chat_messages", [
+    {
+      id: ids.chatA,
+      planId: ids.planA,
+      userId: USER_A,
+      role: "user",
+      content: "chat-from-a",
+      createdAt: "2026-04-01T00:00:00.000Z",
+    },
+    {
+      id: ids.chatB,
+      planId: ids.planB,
+      userId: USER_B,
+      role: "assistant",
+      content: "chat-from-b",
+      createdAt: "2026-04-02T00:00:00.000Z",
+    },
+  ]);
+  seedMemory("project_checkins", [
+    {
+      id: ids.checkinA,
+      planId: ids.planA,
+      userId: USER_A,
+      weekNumber: 1,
+      difficulty: "about_right",
+      note: "checkin-from-a",
+      createdAt: "2026-04-01T00:00:00.000Z",
+    },
+    {
+      id: ids.checkinB,
+      planId: ids.planB,
+      userId: USER_B,
+      weekNumber: 2,
+      difficulty: "too_hard",
+      note: "checkin-from-b",
+      createdAt: "2026-04-02T00:00:00.000Z",
+    },
+  ]);
+  seedMemory("service_feedback", [
+    {
+      id: ids.serviceA,
+      userId: USER_A,
+      planId: ids.planA,
+      context: "project_complete",
+      rating: 2,
+      worked: "feedback-from-a",
+      change: null,
+      okToContact: false,
+      createdAt: "2026-04-01T00:00:00.000Z",
+    },
+    {
+      id: ids.serviceB,
+      userId: USER_B,
+      planId: ids.planB,
+      context: "project_complete",
+      rating: 5,
+      worked: "feedback-from-b",
+      change: null,
+      okToContact: false,
+      createdAt: "2026-04-02T00:00:00.000Z",
+    },
+  ]);
 }
 
 function employer(id: string, name: string, status: string, createdByUserId: string | null) {
@@ -275,6 +370,27 @@ describe("account export and delete stay on the caller", () => {
     expect(text).not.toContain("createdByUserId");
   });
 
+  it("exports only the caller's action rows", async () => {
+    const exported = await exportActionData(USER_B);
+    const text = JSON.stringify(exported);
+
+    expect(exported.plans.map((row) => row.goalTitle)).toEqual(["plan-title-b"]);
+    expect(exported.tasks.map((row) => row.title)).toEqual(["task-title-b"]);
+    expect(exported.skillProgress.map((row) => row.skillName)).toEqual(["progress-name-b"]);
+    expect(exported.studentSkills.map((row) => row.skillId)).toEqual(["skill-only-b"]);
+    expect(exported.projectChatMessages.map((row) => row.content)).toEqual(["chat-from-b"]);
+    expect(exported.projectCheckins.map((row) => row.note)).toEqual(["checkin-from-b"]);
+    expect(exported.serviceFeedback.map((row) => row.worked)).toEqual(["feedback-from-b"]);
+    expect(text).not.toContain(USER_A);
+    expect(text).not.toContain("plan-title-a");
+    expect(text).not.toContain("task-title-a");
+    expect(text).not.toContain("progress-name-a");
+    expect(text).not.toContain("skill-only-a");
+    expect(text).not.toContain("chat-from-a");
+    expect(text).not.toContain("checkin-from-a");
+    expect(text).not.toContain("feedback-from-a");
+  });
+
   it("does not delete or export user A's rows when user B deletes their account", async () => {
     const before = {
       feedback: (await rowsOf(feedback)).filter((row) => row.userId === USER_A),
@@ -304,6 +420,10 @@ describe("account export and delete stay on the caller", () => {
     expect((await rowsOf(communityReports)).filter((row) => row.reporterUserId === USER_A)).toEqual(before.reports);
     expect((await rowsOf(employers)).filter((row) => row.createdByUserId === USER_A)).toEqual(before.employers);
     expect((await rowsOf(skills)).filter((row) => row.createdByUserId === USER_A)).toEqual(before.skills);
+    expect((await rowsOf(studentSkills)).map((row) => row.userId)).toEqual([USER_A]);
+    expect((await rowsOf(projectChatMessages)).map((row) => row.userId)).toEqual([USER_A]);
+    expect((await rowsOf(projectCheckins)).map((row) => row.userId)).toEqual([USER_A]);
+    expect((await rowsOf(serviceFeedback)).map((row) => row.userId)).toEqual([USER_A]);
     expect(JSON.stringify(await response.json())).not.toContain(userA.email);
   });
 });

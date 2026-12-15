@@ -32,7 +32,14 @@ type MemoryTable =
   | "schools"
   | "school_domains"
   | "coop_feedback"
-  | "advisor_accounts";
+  | "advisor_accounts"
+  | "action_plans"
+  | "action_tasks"
+  | "action_skill_progress"
+  | "student_skills"
+  | "project_chat_messages"
+  | "project_checkins"
+  | "service_feedback";
 type Scope = Record<string, MemoryRow>;
 
 type Part =
@@ -64,6 +71,13 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   school_domains: [],
   coop_feedback: [],
   advisor_accounts: [],
+  action_plans: [],
+  action_tasks: [],
+  action_skill_progress: [],
+  student_skills: [],
+  project_chat_messages: [],
+  project_checkins: [],
+  service_feedback: [],
 };
 
 function tableRows(name: string): MemoryRow[] {
@@ -178,6 +192,10 @@ function readOrder(expression: SQL): { table: string; key: string; direction: 1 
 }
 
 function compare(left: unknown, right: unknown): number {
+  if (left == null && right == null) return 0;
+  if (left == null) return -1;
+  if (right == null) return 1;
+  if (left instanceof Date && right instanceof Date) return left.getTime() - right.getTime();
   if (typeof left === "number" && typeof right === "number") return left - right;
   if (typeof left === "string" && typeof right === "string") {
     if (left === right) return 0;
@@ -377,6 +395,13 @@ export function resetMemory(): void {
   tables.school_domains = [];
   tables.coop_feedback = [];
   tables.advisor_accounts = [];
+  tables.action_plans = [];
+  tables.action_tasks = [];
+  tables.action_skill_progress = [];
+  tables.student_skills = [];
+  tables.project_chat_messages = [];
+  tables.project_checkins = [];
+  tables.service_feedback = [];
 }
 
 export function seedMemory(table: MemoryTable, rows: readonly object[]): void {

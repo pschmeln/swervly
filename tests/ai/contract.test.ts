@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   getProjectChat,
   getProjectsForUsers,
@@ -9,6 +9,31 @@ import { ADVISOR_VISIBILITY_NOTICE, SERVICE_FEEDBACK_NOTICE } from "@/features/a
 import { AI_FEATURES, CAPS, FEATURE_JOB } from "@/lib/ai/caps";
 import { MODELS, modelList } from "@/lib/ai/models";
 
+vi.mock("@/db", () => {
+  type Chain = {
+    from: () => Chain;
+    where: () => Chain;
+    orderBy: () => Chain;
+    limit: () => Chain;
+    innerJoin: () => Chain;
+    leftJoin: () => Chain;
+    then: (
+      onfulfilled?: ((value: unknown[]) => unknown) | null,
+      onrejected?: ((reason: unknown) => unknown) | null,
+    ) => Promise<unknown>;
+  };
+  const chain: Chain = {
+    from: () => chain,
+    where: () => chain,
+    orderBy: () => chain,
+    limit: () => chain,
+    innerJoin: () => chain,
+    leftJoin: () => chain,
+    then: (onfulfilled, onrejected) => Promise.resolve([]).then(onfulfilled, onrejected),
+  };
+  return { db: { select: () => chain } };
+});
+
 describe("notice-strings", () => {
   it("match contract 1c exactly", () => {
     expect(ADVISOR_VISIBILITY_NOTICE).toBe("Your co-op advisor may be given access to this.");
@@ -16,9 +41,9 @@ describe("notice-strings", () => {
   });
 });
 
-describe("read-stubs-empty", () => {
+describe("action reads with no rows", () => {
   const id = "11111111-1111-4111-8111-111111111111";
-  it("return empty results until Z2", async () => {
+  it("return empty skills, projects, chat, and gap counts", async () => {
     await expect(getStudentSkills(id)).resolves.toEqual({ occupationId: null, skills: [] });
     await expect(getProjectsForUsers([id])).resolves.toEqual([]);
     await expect(getProjectChat(id)).resolves.toEqual([]);

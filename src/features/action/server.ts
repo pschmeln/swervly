@@ -5,9 +5,17 @@ import {
   actionSkillProgress,
   actionTasks,
   profiles,
+  projectChatMessages,
+  projectCheckins,
+  serviceFeedback,
+  studentSkills,
   type ActionPlan,
   type ActionSkillProgress,
   type ActionTask,
+  type ProjectChatMessageRow,
+  type ProjectCheckin,
+  type ServiceFeedback,
+  type StudentSkill,
   type User,
 } from "@/db/schema";
 import { isMissingActionRelation, isUniqueViolation } from "@/features/action/db-errors";
@@ -477,13 +485,36 @@ export async function updateSkillProgress(
  * Account export. Missing Action tables (pre-0009) → empty arrays.
  * Any other database failure propagates so export does not silently drop data.
  */
+/** Caller-owned project rows. Catalog tables (action_skills, occupation_skills) are not included. */
+export function actionAccountDeletion(userId: string) {
+  return [
+    db.delete(studentSkills).where(eq(studentSkills.userId, userId)),
+    db.delete(projectChatMessages).where(eq(projectChatMessages.userId, userId)),
+    db.delete(projectCheckins).where(eq(projectCheckins.userId, userId)),
+    db.delete(serviceFeedback).where(eq(serviceFeedback.userId, userId)),
+  ] as const;
+}
+
 export async function exportActionData(userId: string): Promise<{
   plans: ActionPlan[];
   tasks: ActionTask[];
   skillProgress: ActionSkillProgress[];
+  studentSkills: StudentSkill[];
+  projectChatMessages: ProjectChatMessageRow[];
+  projectCheckins: ProjectCheckin[];
+  serviceFeedback: ServiceFeedback[];
 }> {
+  const empty = {
+    plans: [],
+    tasks: [],
+    skillProgress: [],
+    studentSkills: [],
+    projectChatMessages: [],
+    projectCheckins: [],
+    serviceFeedback: [],
+  };
   try {
-    const [plans, tasks, skillProgress] = await db.batch([
+    const [plans, tasks, skillProgress, studentSkillRows, chatRows, checkinRows, feedbackRows] = await db.batch([
       db.select().from(actionPlans).where(eq(actionPlans.userId, userId)).orderBy(asc(actionPlans.createdAt)),
       db.select().from(actionTasks).where(eq(actionTasks.userId, userId)).orderBy(asc(actionTasks.sortOrder)),
       db
@@ -491,12 +522,34 @@ export async function exportActionData(userId: string): Promise<{
         .from(actionSkillProgress)
         .where(eq(actionSkillProgress.userId, userId))
         .orderBy(asc(actionSkillProgress.skillName)),
+      db.select().from(studentSkills).where(eq(studentSkills.userId, userId)).orderBy(asc(studentSkills.skillId)),
+      db
+        .select()
+        .from(projectChatMessages)
+        .where(eq(projectChatMessages.userId, userId))
+        .orderBy(asc(projectChatMessages.createdAt)),
+      db
+        .select()
+        .from(projectCheckins)
+        .where(eq(projectCheckins.userId, userId))
+        .orderBy(asc(projectCheckins.weekNumber)),
+      db
+        .select()
+        .from(serviceFeedback)
+        .where(eq(serviceFeedback.userId, userId))
+        .orderBy(asc(serviceFeedback.createdAt)),
     ]);
-    return { plans, tasks, skillProgress };
+    return {
+      plans,
+      tasks,
+      skillProgress,
+      studentSkills: studentSkillRows,
+      projectChatMessages: chatRows,
+      projectCheckins: checkinRows,
+      serviceFeedback: feedbackRows,
+    };
   } catch (error) {
-    if (isMissingActionRelation(error)) {
-      return { plans: [], tasks: [], skillProgress: [] };
-    }
+    if (isMissingActionRelation(error)) return empty;
     throw error;
   }
 }

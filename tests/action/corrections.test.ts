@@ -83,6 +83,31 @@ function call(
   );
 }
 
+// 0016 columns are appended. null (not undefined) keeps the text[] and jsonb decoders from throwing.
+const PLAN_TAIL = [
+  "legacy",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  0,
+  null,
+  null,
+  null,
+];
+
 function planRow(id: string, status: "active" | "archived", goal = "occ:onet:17-2141.00") {
   return [
     id,
@@ -97,6 +122,7 @@ function planRow(id: string, status: "active" | "archived", goal = "occ:onet:17-
     null,
     now,
     now,
+    ...PLAN_TAIL,
   ];
 }
 
@@ -117,6 +143,10 @@ function taskRow(id: string, planId: string) {
     null,
     now,
     now,
+    null,
+    null,
+    "core",
+    false,
   ];
 }
 
@@ -203,6 +233,10 @@ describe("exportActionData failures", () => {
       plans: [],
       tasks: [],
       skillProgress: [],
+      studentSkills: [],
+      projectChatMessages: [],
+      projectCheckins: [],
+      serviceFeedback: [],
     });
   });
 

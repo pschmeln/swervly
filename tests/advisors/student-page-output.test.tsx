@@ -68,6 +68,15 @@ function answer(sql: string): unknown[] {
   if (!sql.startsWith("select ")) return [];
   if (sql.includes('from "career_atlas_marks"')) return [];
   if (sql.includes('from "advisor_grants"') || sql.includes('from "advisor_roster"')) return [];
+  // This student has no project. Do not fill action columns from the co-op row: that row holds pay
+  // and the unshared note. Captured SQL is still checked for pay_hourly.
+  if (
+    /from "(action_plans|action_tasks|action_skills|occupation_skills|student_skills|project_chat_messages|project_checkins|service_feedback)"/.test(
+      sql,
+    )
+  ) {
+    return [];
+  }
   return [
     selectedColumns(sql).map((column) => {
       if (column in ROW) return ROW[column];
