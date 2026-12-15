@@ -1,19 +1,29 @@
+import { z } from "zod";
 import { Card, PageShell } from "@/components/ui";
 import { AdvisorDashboardView } from "@/features/advisors/components/advisor-dashboard";
 import { AdvisorRequestForm } from "@/features/advisors/components/advisor-request-form";
 import { ADVISOR_INTRO, APPROVED, NO_SCHOOL, PENDING, REVOKED } from "@/features/advisors/copy";
+import { requireAdvisorPageUser } from "@/features/advisors/page-gate";
 import { advisorDashboard } from "@/features/advisors/roster";
 import { advisorStateFor, requireApprovedAdvisor } from "@/features/advisors/server";
-import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Advisors" };
 
+/** ?page= and ?caseload=1 for the full-access student list (P5). Anything else falls back to page 1, everyone. */
+const ListQuery = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  caseload: z.literal("1").optional().catch(undefined),
+});
+
 /** Advisor access (item 15, PR 6.1). Signed in, not necessarily onboarded as a student. */
-export default async function AdvisorsPage() {
-  const user = await requireUser();
+export default async function AdvisorsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // Policy gate before any query (P5).
+  const user = await requireAdvisorPageUser();
+  const query = ListQuery.parse(await searchParams);
   const state = await advisorStateFor(user);
   // The same server-side role check the advisor endpoints use.
-  const dashboard = state.kind === "approved" ? await advisorDashboard(await requireApprovedAdvisor(user)) : null;
+  const dashboard =
+    state.kind === "approved" ? await advisorDashboard(await requireApprovedAdvisor(user), { page: query.page, caseload: query.caseload === "1" }) : null;
   return (
     <PageShell title="Advisors">
       <Card>
