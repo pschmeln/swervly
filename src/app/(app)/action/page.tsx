@@ -3,11 +3,13 @@ import { ActionDashboard } from "@/features/action-ui/dashboard";
 import { previewLoad, previewPursuing } from "@/features/action-ui/mock";
 import { resolveActionSource, resolvePreview } from "@/features/action-ui/source";
 import type { PursuingDisplay } from "@/features/action-ui/types";
+import { loadPlanSetup } from "@/features/action/setup-server";
+import { PlanSetup } from "@/features/action/setup-ui";
 import { atlasGraph } from "@/features/atlas/graph";
 import { loadAtlasState } from "@/features/atlas/server";
 import { requireOnboardedUser } from "@/lib/auth";
 
-export const metadata = { title: "Action" };
+export const metadata = { title: "My plan" };
 
 export default async function ActionPage({
   searchParams,
@@ -22,10 +24,20 @@ export default async function ActionPage({
   const preview = resolvePreview(source, (await searchParams).preview);
   const pursuing = source === "api" ? await pursuingForDisplay(user.id) : previewPursuing(preview);
   const initial = source === "api" ? ({ status: "loading" } as const) : previewLoad(preview);
+  const setup = source === "api" ? await loadPlanSetup(user.id) : null;
+  // Hide the current plan only after setup loaded and this student has no active plan.
+  // A missing setup, including a missing 0016 column, keeps ActionDashboard on the page.
+  const showDashboard = setup?.available !== true || setup.hasActivePlan;
 
   return (
-    <PageShell title="Action" description="Turn your direction into a few steps you can edit." width="wide">
-      <ActionDashboard source={source} initial={initial} pursuing={pursuing} />
+    <PageShell title="My plan" description="Confirm your direction, set a timeframe, and rate your skills." width="wide">
+      {setup ? <PlanSetup initial={setup} /> : null}
+      {showDashboard ? (
+        <div className="grid gap-4">
+          {setup?.hasActivePlan ? <h2 className="text-lg font-semibold text-ink">Current plan</h2> : null}
+          <ActionDashboard source={source} initial={initial} pursuing={pursuing} />
+        </div>
+      ) : null}
     </PageShell>
   );
 }

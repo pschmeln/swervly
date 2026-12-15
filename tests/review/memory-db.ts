@@ -36,6 +36,9 @@ type MemoryTable =
   | "action_plans"
   | "action_tasks"
   | "action_skill_progress"
+  | "action_skills"
+  | "occupation_skills"
+  | "career_atlas_marks"
   | "student_skills"
   | "project_chat_messages"
   | "project_checkins"
@@ -74,6 +77,9 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   action_plans: [],
   action_tasks: [],
   action_skill_progress: [],
+  action_skills: [],
+  occupation_skills: [],
+  career_atlas_marks: [],
   student_skills: [],
   project_chat_messages: [],
   project_checkins: [],
@@ -398,6 +404,9 @@ export function resetMemory(): void {
   tables.action_plans = [];
   tables.action_tasks = [];
   tables.action_skill_progress = [];
+  tables.action_skills = [];
+  tables.occupation_skills = [];
+  tables.career_atlas_marks = [];
   tables.student_skills = [];
   tables.project_chat_messages = [];
   tables.project_checkins = [];
