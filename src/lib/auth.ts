@@ -31,6 +31,7 @@ type GateResult =
   | { status: "ok"; user: User }
   | { status: "signed_out" }
   | { status: "not_eligible" }
+  | { status: "email_unverified" }
   | { status: "email_conflict" };
 
 async function ensureUser(
@@ -192,8 +193,12 @@ export const resolveUser = cache(async (): Promise<GateResult> => {
     // Before ensureUser, so an unverified account gets no row, invite, sign-up event, or orphan reclaim.
     const primary = clerkUser.primaryEmailAddress;
     if (primary?.verification?.status !== "verified") {
-      reportFailure("email_unverified", primary ? "unverified" : "no_primary");
-      return { status: "not_eligible" };
+      // Same per-request dedupe as reportResolveFailure. A missing request id still reports.
+      const detail = primary ? "unverified" : "no_primary";
+      if (!requestId || !duplicateResolveReport(requestId, "email_unverified", detail)) {
+        reportFailure("email_unverified", detail);
+      }
+      return { status: "email_unverified" };
     }
     const email = clerkUser.primaryEmailAddress?.emailAddress.trim().toLowerCase() ?? "";
     if (!email || !isAllowedEmail(email)) return { status: "not_eligible" };
@@ -219,6 +224,7 @@ export async function requireUser(): Promise<User> {
   const result = await resolveUser();
   if (result.status === "signed_out") redirect(ROUTES.signIn);
   if (result.status === "not_eligible") redirect(ROUTES.notEligible);
+  if (result.status === "email_unverified") redirect(ROUTES.verifyEmail);
   if (result.status === "email_conflict") redirect(ROUTES.accountConflict);
   return result.user;
 }
@@ -250,6 +256,13 @@ export async function apiUser(options: ApiUserOptions = {}): Promise<User> {
       403,
       "not_eligible",
       "Sign in with a university email that ends in .edu.",
+    );
+  }
+  if (result.status === "email_unverified") {
+    throw new ApiError(
+      403,
+      "email_unverified",
+      "Verify your university email, then sign in again.",
     );
   }
   if (result.status === "email_conflict") {

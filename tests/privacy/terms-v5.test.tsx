@@ -93,7 +93,7 @@ describe("required acceptance (L5)", () => {
     const layout = readFileSync(path.join(root, "src/app/(app)/layout.tsx"), "utf8");
     expect(layout).toContain("if (needsPolicyAgreement(user)) redirect(ROUTES.privacyUpdate)");
     const outside = files(path.join(root, "src/app"), "page.tsx").map(rel).filter((file) => !file.startsWith("src/app/(app)/"));
-    // Public pages, sign-in, and the pages a v4 student must still reach. Anything new here must be gated.
+    // Public pages, sign-in, and pages reached with no users row or before agreeing. Anything new here must be gated.
     expect(outside.sort()).toEqual(
       [
         "src/app/account-conflict/page.tsx",
@@ -104,6 +104,7 @@ describe("required acceptance (L5)", () => {
         "src/app/sign-in/[[...sign-in]]/page.tsx",
         "src/app/sign-up/[[...sign-up]]/page.tsx",
         "src/app/terms/page.tsx",
+        "src/app/verify-email/page.tsx",
       ].sort(),
     );
   });
