@@ -6,6 +6,8 @@ import type { PursuingDisplay } from "@/features/action-ui/types";
 import { ProjectGenerate } from "@/features/action/project-ui";
 import { loadPlanSetup } from "@/features/action/setup-server";
 import { PlanSetup } from "@/features/action/setup-ui";
+import { WeeklyPlan } from "@/features/action/weekly-ui";
+import { loadWeeklyPlan } from "@/features/action/weekly-server";
 import { atlasGraph } from "@/features/atlas/graph";
 import { loadAtlasState } from "@/features/atlas/server";
 import { requireOnboardedUser } from "@/lib/auth";
@@ -26,9 +28,10 @@ export default async function ActionPage({
   const pursuing = source === "api" ? await pursuingForDisplay(user.id) : previewPursuing(preview);
   const initial = source === "api" ? ({ status: "loading" } as const) : previewLoad(preview);
   const setup = source === "api" ? await loadPlanSetup(user.id) : null;
+  const weekly = source === "api" ? await loadWeeklyPlan(user.id) : null;
   // Hide the current plan only after setup loaded and this student has no active plan.
   // A missing setup, including a missing 0016 column, keeps ActionDashboard on the page.
-  const showDashboard = setup?.available !== true || setup.hasActivePlan;
+  const showDashboard = (setup?.available !== true || setup.hasActivePlan) && weekly == null;
 
   return (
     <PageShell title="My plan" description="Confirm your direction, set a timeframe, rate your skills, and generate a project." width="wide">
@@ -36,6 +39,7 @@ export default async function ActionPage({
       {setup?.available && setup.finished && !setup.hasActivePlan && setup.draft ? (
         <ProjectGenerate planId={setup.draft.id} directionTitle={setup.direction?.title ?? "Your direction"} />
       ) : null}
+      {weekly ? <WeeklyPlan initial={weekly} /> : null}
       {showDashboard ? (
         <div className="grid gap-4">
           {setup?.hasActivePlan ? <h2 className="text-lg font-semibold text-ink">Current plan</h2> : null}
