@@ -51,7 +51,7 @@ const SETUP_ONLY_TABLE = new Set(["student_skills", "action_skills", "occupation
  * A missing 0016 column (SQLSTATE 42703). This stays off isMissingActionRelation so an
  * account export still throws instead of replacing saved plans with an empty list.
  */
-function isMissingSetupColumn(error: unknown): boolean {
+export function isMissingSetupColumn(error: unknown): boolean {
   const chain = errorChain(error);
   const undefinedColumn = chain.some((part) => {
     if (typeof part === "object" && part !== null && (part as { code?: unknown }).code === "42703") return true;
@@ -167,6 +167,7 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
     direction: chosen ? { nodeId: chosen.nodeId, title: chosen.title, level: chosen.level } : null,
     draft: draft
       ? {
+          id: draft.id,
           goalNodeId: draft.goalNodeId,
           hoursPerWeek: wholeNumber(draft.hoursPerWeek),
           totalWeeks: wholeNumber(draft.totalWeeks),

@@ -3,6 +3,7 @@ import { ActionDashboard } from "@/features/action-ui/dashboard";
 import { previewLoad, previewPursuing } from "@/features/action-ui/mock";
 import { resolveActionSource, resolvePreview } from "@/features/action-ui/source";
 import type { PursuingDisplay } from "@/features/action-ui/types";
+import { ProjectGenerate } from "@/features/action/project-ui";
 import { loadPlanSetup } from "@/features/action/setup-server";
 import { PlanSetup } from "@/features/action/setup-ui";
 import { atlasGraph } from "@/features/atlas/graph";
@@ -30,8 +31,11 @@ export default async function ActionPage({
   const showDashboard = setup?.available !== true || setup.hasActivePlan;
 
   return (
-    <PageShell title="My plan" description="Confirm your direction, set a timeframe, and rate your skills." width="wide">
+    <PageShell title="My plan" description="Confirm your direction, set a timeframe, rate your skills, and generate a project." width="wide">
       {setup ? <PlanSetup initial={setup} /> : null}
+      {setup?.available && setup.finished && !setup.hasActivePlan && setup.draft ? (
+        <ProjectGenerate planId={setup.draft.id} directionTitle={setup.direction?.title ?? "Your direction"} />
+      ) : null}
       {showDashboard ? (
         <div className="grid gap-4">
           {setup?.hasActivePlan ? <h2 className="text-lg font-semibold text-ink">Current plan</h2> : null}

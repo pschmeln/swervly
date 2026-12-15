@@ -60,6 +60,8 @@ export const ROUTES = {
   actionSetupDirection: "/api/action/setup/direction",
   actionSetupTimeframe: "/api/action/setup/timeframe",
   actionSetupRatings: "/api/action/setup/ratings",
+  actionProjectGenerate: "/api/action/project/generate",
+  actionProjectAccept: "/api/action/project/accept",
   actionPlan: "/api/action/plan",
   actionPlanRevise: "/api/action/plan/revise",
   actionTasks: "/api/action/tasks",

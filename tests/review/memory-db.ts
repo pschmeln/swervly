@@ -40,6 +40,7 @@ type MemoryTable =
   | "occupation_skills"
   | "career_atlas_marks"
   | "student_skills"
+  | "assessments"
   | "project_chat_messages"
   | "project_checkins"
   | "service_feedback";
@@ -81,6 +82,7 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   occupation_skills: [],
   career_atlas_marks: [],
   student_skills: [],
+  assessments: [],
   project_chat_messages: [],
   project_checkins: [],
   service_feedback: [],
@@ -317,7 +319,7 @@ function remove(table: Table) {
   const tableName = getTableName(table);
   return {
     where(expression: SQL) {
-      return executable(() => {
+      const run = () => {
         const kept: MemoryRow[] = [];
         const removed: MemoryRow[] = [];
         for (const row of tableRows(tableName)) {
@@ -329,7 +331,26 @@ function remove(table: Table) {
           const ids = new Set(removed.map((row) => row.id));
           tables.reviews = tables.reviews.filter((review) => !ids.has(review.rotationId));
         }
-      });
+        return removed;
+      };
+      return {
+        ...executable(() => {
+          run();
+        }),
+        returning(fields?: Record<string, unknown>) {
+          return executable(() => {
+            const removed = run();
+            if (!fields) return removed;
+            return removed.map((row) => {
+              const projected: MemoryRow = {};
+              for (const [key, value] of Object.entries(fields)) {
+                if (is(value, Column)) projected[key] = row[fieldKey(value)];
+              }
+              return projected;
+            });
+          });
+        },
+      };
     },
   };
 }
@@ -408,6 +429,7 @@ export function resetMemory(): void {
   tables.occupation_skills = [];
   tables.career_atlas_marks = [];
   tables.student_skills = [];
+  tables.assessments = [];
   tables.project_chat_messages = [];
   tables.project_checkins = [];
   tables.service_feedback = [];
