@@ -39,3 +39,16 @@ export function isMissingActionRelation(error: unknown): boolean {
   if (/column\s+"/i.test(message)) return false;
   return /relation\s+"[^"]+"\s+does not exist|undefined_table|42P01/i.test(message);
 }
+
+/**
+ * True when a 0016 table is missing. A missing column is not this case: that must fail
+ * the export instead of hiding saved rows. Used only around queries of these tables.
+ */
+const OPTIONAL_ACTION_TABLE = /student_skills|project_chat_messages|project_checkins|service_feedback|action_skills|occupation_skills/i;
+
+export function isMissingOptionalActionTable(error: unknown): boolean {
+  const message = errorText(error);
+  if (/column\s+"/i.test(message)) return false;
+  if (!OPTIONAL_ACTION_TABLE.test(message)) return false;
+  return /relation\s+"[^"]+"\s+does not exist|undefined_table|42P01/i.test(message);
+}

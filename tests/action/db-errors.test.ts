@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMissingActionRelation, isUniqueViolation } from "@/features/action/db-errors";
+import { isMissingActionRelation, isMissingOptionalActionTable, isUniqueViolation } from "@/features/action/db-errors";
 
 describe("Action db error classification", () => {
   it("detects unique violations by SQLSTATE 23505", () => {
@@ -16,6 +16,10 @@ describe("Action db error classification", () => {
     expect(isMissingActionRelation(new Error('column "week_number" of relation "action_tasks" does not exist'))).toBe(false);
     expect(isMissingActionRelation(new Error('relation "career_atlas_marks" does not exist'))).toBe(false);
     expect(isMissingActionRelation(new Error("connection reset"))).toBe(false);
+    expect(isMissingOptionalActionTable(new Error('relation "student_skills" does not exist'))).toBe(true);
+    expect(isMissingOptionalActionTable(new Error('relation "action_skills" does not exist'))).toBe(true);
+    expect(isMissingOptionalActionTable(new Error('column "rating" of relation "student_skills" does not exist'))).toBe(false);
+    expect(isMissingOptionalActionTable(new Error('relation "action_plans" does not exist'))).toBe(false);
   });
 
   it("walks drizzle Failed-query wrappers to the cause", () => {

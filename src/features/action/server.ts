@@ -18,7 +18,7 @@ import {
   type StudentSkill,
   type User,
 } from "@/db/schema";
-import { isMissingActionRelation, isUniqueViolation } from "@/features/action/db-errors";
+import { isMissingActionRelation, isMissingOptionalActionTable, isUniqueViolation } from "@/features/action/db-errors";
 import { resolveActionGoal } from "@/features/action/goal";
 import { reviseActivePlanSeed, seedAfterGoalChange } from "@/features/action/plan-change";
 import { defaultPlanningService } from "@/features/action/planning-service";
@@ -513,8 +513,11 @@ export async function exportActionData(userId: string): Promise<{
     projectCheckins: [],
     serviceFeedback: [],
   };
+  let plans: ActionPlan[];
+  let tasks: ActionTask[];
+  let skillProgress: ActionSkillProgress[];
   try {
-    const [plans, tasks, skillProgress, studentSkillRows, chatRows, checkinRows, feedbackRows] = await db.batch([
+    [plans, tasks, skillProgress] = await db.batch([
       db.select().from(actionPlans).where(eq(actionPlans.userId, userId)).orderBy(asc(actionPlans.createdAt)),
       db.select().from(actionTasks).where(eq(actionTasks.userId, userId)).orderBy(asc(actionTasks.sortOrder)),
       db
@@ -522,6 +525,13 @@ export async function exportActionData(userId: string): Promise<{
         .from(actionSkillProgress)
         .where(eq(actionSkillProgress.userId, userId))
         .orderBy(asc(actionSkillProgress.skillName)),
+    ]);
+  } catch (error) {
+    if (isMissingActionRelation(error)) return empty;
+    throw error;
+  }
+  try {
+    const [studentSkillRows, chatRows, checkinRows, feedbackRows] = await db.batch([
       db.select().from(studentSkills).where(eq(studentSkills.userId, userId)).orderBy(asc(studentSkills.skillId)),
       db
         .select()
@@ -549,7 +559,10 @@ export async function exportActionData(userId: string): Promise<{
       serviceFeedback: feedbackRows,
     };
   } catch (error) {
-    if (isMissingActionRelation(error)) return empty;
+    // 0016 tables may be missing. Keep the plans, tasks, and skill progress already read.
+    if (isMissingOptionalActionTable(error)) {
+      return { plans, tasks, skillProgress, studentSkills: [], projectChatMessages: [], projectCheckins: [], serviceFeedback: [] };
+    }
     throw error;
   }
 }
