@@ -34,6 +34,7 @@ export type PlanSetupView = {
     level: "specialization" | "occupation";
   } | null;
   draft: {
+    id: string;
     goalNodeId: string;
     hoursPerWeek: number | null;
     totalWeeks: number | null;
