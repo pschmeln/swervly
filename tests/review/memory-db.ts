@@ -43,7 +43,8 @@ type MemoryTable =
   | "assessments"
   | "project_chat_messages"
   | "project_checkins"
-  | "service_feedback";
+  | "service_feedback"
+  | "advisor_chat_messages";
 type Scope = Record<string, MemoryRow>;
 
 type Part =
@@ -86,6 +87,7 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   project_chat_messages: [],
   project_checkins: [],
   service_feedback: [],
+  advisor_chat_messages: [],
 };
 
 function tableRows(name: string): MemoryRow[] {
@@ -433,6 +435,7 @@ export function resetMemory(): void {
   tables.project_chat_messages = [];
   tables.project_checkins = [];
   tables.service_feedback = [];
+  tables.advisor_chat_messages = [];
 }
 
 export function seedMemory(table: MemoryTable, rows: readonly object[]): void {

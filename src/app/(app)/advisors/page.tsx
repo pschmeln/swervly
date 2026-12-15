@@ -53,6 +53,15 @@ export default async function AdvisorsPage({ searchParams }: { searchParams: Pro
           </div>
         </Card>
       ) : null}
+      {dashboard ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Assistant</h2>
+          <p className="mt-2 text-neutral-700">Ask a question about students at your school.</p>
+          <div className="mt-4">
+            <Button href={ROUTES.advisorAssistant} variant="secondary" className="w-full sm:w-auto">Ask the assistant</Button>
+          </div>
+        </Card>
+      ) : null}
       {dashboard && stats ? <AdvisorDashboardView dashboard={dashboard} stats={stats} /> : null}
     </PageShell>
   );
