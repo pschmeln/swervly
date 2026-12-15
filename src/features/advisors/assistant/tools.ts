@@ -315,6 +315,7 @@ export async function projects(user: User, input: unknown) {
   const ids = await idsForTool(client, advisor, parsed);
   if (parsed.studentId) await logStudentFields(advisor, parsed.studentId, PROJECT_FIELDS);
   const rows = ids.length === 0 ? [] : await getProjectsForUsers(ids);
+  if (!parsed.studentId) await logDedupedFields(advisor, ids, PROJECT_FIELDS);
   return { projects: presentProjects(rows), truncated: rows.length > TOOL_ROW_CAP };
 }
 

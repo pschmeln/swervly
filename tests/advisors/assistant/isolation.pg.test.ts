@@ -41,6 +41,7 @@ const UC_DOMAINS = new Set(["uc.edu", "mail.uc.edu"]);
 const LEAKS = [P7_UNSHARED_NOTE, P7_PAY, "teststate.test", "mail.uc.edu.evil.test", "notuc.edu", "author_user_id", "authorUserId", "authorKey"];
 const LIST_FIELDS = "{list}";
 const REVIEW_FIELDS = "{coops,ratings}";
+const PROJECT_FIELDS = "{projects}";
 const FULL_FIELDS = `{${FULL_VIEW_FIELD_IDS.join(",")}}`;
 const MADE_UP = "00000000-0000-4000-8000-00000000d00d";
 const TIMEOUT_MS = 120_000;
@@ -466,12 +467,23 @@ describeDb("advisor tool isolation", () => {
     await reviews(user, { studentId: ucStudent.id });
     expect(countOf(await fieldCounts(ucAdvisor.id, ucStudent.id), REVIEW_FIELDS)).toBe(beforeNamedReview + 2);
 
-    const beforeCohort = sumCounts(await fieldCounts(ucAdvisor.id));
+    const beforeQuiet = sumCounts(await fieldCounts(ucAdvisor.id));
     await cohortStats(user, { measure: "students", groupBy: "none" });
     await skillGaps(user, {});
-    await projects(user, {});
     await anonymousFeedback(user, {});
-    expect(sumCounts(await fieldCounts(ucAdvisor.id))).toBe(beforeCohort);
+    expect(sumCounts(await fieldCounts(ucAdvisor.id))).toBe(beforeQuiet);
+
+    const beforeProjects = countOf(await fieldCounts(ucAdvisor.id), PROJECT_FIELDS);
+    await projects(user, {});
+    const projectRows = countOf(await fieldCounts(ucAdvisor.id), PROJECT_FIELDS);
+    expect(projectRows).toBeGreaterThan(beforeProjects);
+    await projects(user, {});
+    expect(countOf(await fieldCounts(ucAdvisor.id), PROJECT_FIELDS)).toBe(projectRows);
+
+    const beforeNamedProjects = countOf(await fieldCounts(ucAdvisor.id, ucStudent.id), PROJECT_FIELDS);
+    await projects(user, { studentId: ucStudent.id });
+    await projects(user, { studentId: ucStudent.id });
+    expect(countOf(await fieldCounts(ucAdvisor.id, ucStudent.id), PROJECT_FIELDS)).toBe(beforeNamedProjects + 2);
   }, TIMEOUT_MS);
 
   it("the view-log insert goes to the writer database; the read-only database is never written", async () => {

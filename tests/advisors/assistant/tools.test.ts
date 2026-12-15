@@ -259,6 +259,29 @@ describe("a cohort group of 2 is withheld and a group of 3 is shown", () => {
   });
 });
 
+describe("projects writes the view log", () => {
+  it("inserts {projects} for the school, and one row every time for a student", async () => {
+    await skillGaps(advisorUser, {});
+    expect(captured.calls.some((call) => call.sql.includes('insert into "advisor_view_log"'))).toBe(false);
+
+    await projects(advisorUser, {});
+    const school = captured.calls.filter((call) => call.sql.includes('insert into "advisor_view_log"'));
+    expect(school).toHaveLength(1);
+    expect(school[0]?.sql.includes("seen.fields")).toBe(true);
+    expect(school[0]?.sql.includes("{projects}") || school[0]?.params.includes("{projects}")).toBe(true);
+
+    const beforeNamed = captured.calls.length;
+    await projects(advisorUser, { studentId: GOOD });
+    await projects(advisorUser, { studentId: GOOD });
+    const named = captured.calls.slice(beforeNamed).filter((call) => call.sql.includes('insert into "advisor_view_log"'));
+    expect(named).toHaveLength(2);
+    for (const call of named) {
+      expect(call.sql.includes("seen.fields")).toBe(false);
+      expect(call.sql.includes("{projects}") || call.params.includes("{projects}")).toBe(true);
+    }
+  });
+});
+
 describe("view log fields stay part of the dedupe key", () => {
   it("does not let a list row use the coops and ratings key", async () => {
     await listStudents(advisorUser, {});
