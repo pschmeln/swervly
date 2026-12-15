@@ -21,8 +21,8 @@ const UC = "00000000-0000-4000-8000-0000000000c1";
 const OSU = "00000000-0000-4000-8000-0000000000c2";
 const EMPLOYER = "00000000-0000-4000-8000-0000000000e1";
 const NOW = new Date("2026-12-09T12:00:00.000Z"); // the Wednesday after Monday 2026-12-07
-const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" } };
-const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" } };
+const ucAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ad", displayName: "Pat Lee", school: { id: UC, name: "University of Cincinnati" }, fullAccess: true };
+const osuAdvisor: ApprovedAdvisor = { userId: "00000000-0000-4000-8000-0000000000ae", displayName: "Sam Ray", school: { id: OSU, name: "Ohio State" }, fullAccess: true };
 
 type StoredRow = {
   id: string;
