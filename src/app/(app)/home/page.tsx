@@ -5,6 +5,7 @@ import { assessments, rotations } from "@/db/schema";
 import { careerRoleLabel } from "@/features/direction/career-roles";
 import { loadChosenDirection } from "@/features/direction/chosen";
 import { loadDirection } from "@/features/direction/server";
+import { homePlanSummary } from "@/features/action/adjust";
 import { getActivePlan } from "@/features/action/server";
 import { HomeHub, homeTraits, majorLine } from "@/features/home/hub";
 import { nextStep, type PlanSummary } from "@/features/home/next-step";
@@ -53,13 +54,12 @@ export default async function HomePage() {
   );
 }
 
-/** The active plan's goal and first open step, or null. Read-only; null when Action is unavailable. */
+/** The active plan's goal and the current week's next open step, or null. Read-only; null when Action is unavailable. */
 async function loadPlanSummary(userId: string): Promise<PlanSummary | null> {
   try {
     const bundle = await getActivePlan(userId);
     if (!bundle) return null;
-    const open = bundle.tasks.find((task) => task.status !== "done");
-    return { goalTitle: bundle.plan.goalTitle, nextTask: open?.title ?? null };
+    return homePlanSummary(bundle.plan, bundle.tasks, new Date());
   } catch {
     return null;
   }
