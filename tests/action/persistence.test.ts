@@ -62,6 +62,31 @@ const TASK_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const SKILL_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const now = new Date("2026-11-21T12:00:00.000Z");
 
+// 0016 columns are appended. null (not undefined) keeps the text[] and jsonb decoders from throwing.
+const PLAN_TAIL = [
+  "legacy",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  0,
+  null,
+  null,
+  null,
+];
+
 function activePlanRow() {
   return [
     PLAN_ID,
@@ -76,6 +101,7 @@ function activePlanRow() {
     8,
     now,
     now,
+    ...PLAN_TAIL,
   ];
 }
 
@@ -96,6 +122,10 @@ function taskRow() {
     null,
     now,
     now,
+    null,
+    null,
+    "core",
+    false,
   ];
 }
 

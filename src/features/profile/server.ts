@@ -7,9 +7,6 @@ import { db } from "@/db";
 import {
   careerAtlasAnswers,
   careerAtlasMarks,
-  type ActionPlan,
-  type ActionSkillProgress,
-  type ActionTask,
   type CareerAtlasAnswer,
   type CareerAtlasMark,
   assessments,
@@ -30,7 +27,7 @@ import {
   type Rotation,
   type User,
 } from "@/db/schema";
-import { exportActionData } from "@/features/action/server";
+import { actionAccountDeletion, exportActionData } from "@/features/action/server";
 import { advisorChatExportQuery, coopFeedbackExportQuery } from "@/features/advisors/exports";
 import { aiUsageExportQuery } from "@/lib/ai/usage";
 import { placeByGeoid } from "@/features/location/places";
@@ -368,8 +365,8 @@ export type AccountExport = {
   careerAtlas: { marks: CareerAtlasMark[]; answers: CareerAtlasAnswer[] };
   /** Posts and answers the student wrote in Community. */
   community: Awaited<ReturnType<typeof exportCommunity>>;
-  /** Action plans, tasks, and skill progress. Empty when migration 0009 is not applied. Private only. */
-  action: { plans: ActionPlan[]; tasks: ActionTask[]; skillProgress: ActionSkillProgress[] };
+  /** Action plans, tasks, skill progress, and this caller's project rows. Empty when migration 0009 is not applied. Private only. */
+  action: Awaited<ReturnType<typeof exportActionData>>;
   /** This student's points. user.referralCode is the invite code. Requires migration 0012. */
   points: PointsLedger[];
   /** The person's advisor account, if they asked for one (item 15). */
@@ -617,7 +614,17 @@ export async function deleteAccount(user: User): Promise<void> {
   // created_by_user_id set null. Driver errors can include the SQL text, so a failure is
   // logged as the user id only.
   try {
-    await db.batch([...communityAccountDeletion(user.id), db.delete(users).where(eq(users.id, user.id))]);
+    try {
+      await db.batch([
+        ...actionAccountDeletion(user.id),
+        ...communityAccountDeletion(user.id),
+        db.delete(users).where(eq(users.id, user.id)),
+      ]);
+    } catch (error) {
+      // 0016 is not on this database yet. The users delete still cascades the older tables.
+      if (!isUndefinedTable(error)) throw error;
+      await db.batch([...communityAccountDeletion(user.id), db.delete(users).where(eq(users.id, user.id))]);
+    }
   } catch {
     const failure = new ApiError(
       500,

@@ -11,6 +11,9 @@ describe("Action db error classification", () => {
   it("detects missing Action relations only", () => {
     expect(isMissingActionRelation(new Error('relation "action_plans" does not exist'))).toBe(true);
     expect(isMissingActionRelation(new Error("action_tasks: undefined_table"))).toBe(true);
+    expect(isMissingActionRelation(new Error("action_skill_progress: 42P01"))).toBe(true);
+    expect(isMissingActionRelation(new Error('column "kind" of relation "action_plans" does not exist'))).toBe(false);
+    expect(isMissingActionRelation(new Error('column "week_number" of relation "action_tasks" does not exist'))).toBe(false);
     expect(isMissingActionRelation(new Error('relation "career_atlas_marks" does not exist'))).toBe(false);
     expect(isMissingActionRelation(new Error("connection reset"))).toBe(false);
   });

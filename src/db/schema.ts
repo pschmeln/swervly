@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
-  boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp,
+  boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp,
   unique, uniqueIndex, uuid, vector,
 } from "drizzle-orm/pg-core";
 
@@ -491,8 +491,10 @@ export type CommunityPost = typeof communityPosts.$inferSelect;
 export type CommunityComment = typeof communityComments.$inferSelect;
 export type PointsLedger = typeof pointsLedger.$inferSelect;
 
-// Action plans (migration 0009). One active plan per student; archived plans stay intact.
-// Child rows use composite FK (plan_id, user_id) so a task/skill cannot reference another user's plan.
+// Action plans (migration 0009, widened by 0016). One active plan per student; archived plans stay
+// intact. 0016 also allows one draft. Child rows use composite FK (plan_id, user_id) so a task
+// cannot reference another user's plan. New columns are appended so existing positional fixtures
+// keep the original column order.
 export const actionPlans = pgTable("action_plans", {
   id: uuid("id").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -500,20 +502,42 @@ export const actionPlans = pgTable("action_plans", {
   goalLevel: text("goal_level").notNull(), // specialization | occupation
   goalTitle: text("goal_title").notNull(),
   goalSource: text("goal_source").notNull(), // atlas_pursuing | manual
-  draftSource: text("draft_source").notNull(), // template_v1
-  status: text("status").notNull(), // active | archived
+  draftSource: text("draft_source").notNull(), // template_v1 | ai_project_v1
+  status: text("status").notNull(), // draft | active | archived
   weeklyHours: integer("weekly_hours"),
   horizonWeeks: integer("horizon_weeks"),
   createdAt,
   updatedAt,
+  kind: text("kind").notNull().default("legacy"), // legacy | skill_project
+  occupationId: text("occupation_id"),
+  targetSkillIds: text("target_skill_ids").array(),
+  hoursPerWeek: smallint("hours_per_week"),
+  totalWeeks: smallint("total_weeks"),
+  budgetUsd: smallint("budget_usd"),
+  styleProfile: jsonb("style_profile"),
+  summary: text("summary"),
+  why: text("why"),
+  deliverable: text("deliverable"),
+  materials: jsonb("materials"),
+  safetyNote: text("safety_note"),
+  completion: jsonb("completion"),
+  proofUrl: text("proof_url"),
+  resumeBullets: jsonb("resume_bullets"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  adjustmentCount: integer("adjustment_count").notNull().default(0),
+  promptVersion: text("prompt_version"),
+  model: text("model"),
+  feedbackDismissedAt: timestamp("feedback_dismissed_at", { withTimezone: true }),
 }, (t) => [
   uniqueIndex("action_plans_id_user_uq").on(t.id, t.userId),
   uniqueIndex("action_plans_one_active").on(t.userId).where(sql`${t.status} = 'active'`),
+  uniqueIndex("action_plans_one_draft").on(t.userId).where(sql`${t.status} = 'draft'`),
   index("action_plans_user_status_idx").on(t.userId, t.status),
   check("action_plans_goal_level", sql`${t.goalLevel} in ('specialization', 'occupation')`),
   check("action_plans_goal_source", sql`${t.goalSource} in ('atlas_pursuing', 'manual')`),
-  check("action_plans_draft_source", sql`${t.draftSource} in ('template_v1')`),
-  check("action_plans_status", sql`${t.status} in ('active', 'archived')`),
+  check("action_plans_draft_source", sql`${t.draftSource} in ('template_v1', 'ai_project_v1')`),
+  check("action_plans_status", sql`${t.status} in ('draft', 'active', 'archived')`),
   check(
     "action_plans_goal_node",
     sql`${t.goalNodeId} ~ '^((spec):[a-z0-9-]+|occ:onet:[0-9]{2}-[0-9]{4}[.][0-9]{2})$'`,
@@ -526,6 +550,15 @@ export const actionPlans = pgTable("action_plans", {
     "action_plans_horizon_weeks",
     sql`${t.horizonWeeks} is null or (${t.horizonWeeks} between 1 and 52)`,
   ),
+  check("action_plans_kind", sql`${t.kind} in ('legacy', 'skill_project')`),
+  check(
+    "action_plans_occupation",
+    sql`${t.occupationId} is null or ${t.occupationId} ~ '^occ:onet:[0-9]{2}-[0-9]{4}[.][0-9]{2}$'`,
+  ),
+  check("action_plans_hours_per_week", sql`${t.hoursPerWeek} is null or (${t.hoursPerWeek} between 1 and 20)`),
+  check("action_plans_total_weeks", sql`${t.totalWeeks} is null or (${t.totalWeeks} between 2 and 16)`),
+  check("action_plans_budget_usd", sql`${t.budgetUsd} is null or (${t.budgetUsd} between 0 and 300)`),
+  check("action_plans_adjustment_count", sql`${t.adjustmentCount} >= 0`),
 ]);
 
 export const actionTasks = pgTable("action_tasks", {
@@ -537,13 +570,17 @@ export const actionTasks = pgTable("action_tasks", {
   phase: text("phase"), // practice | prepare | explore | reflect | null
   status: text("status").notNull(), // todo | doing | done
   sortOrder: integer("sort_order").notNull(),
-  origin: text("origin").notNull(), // template | user | preserved
+  origin: text("origin").notNull(), // template | user | preserved | ai
   originKey: text("origin_key"),
   explanation: text("explanation").notNull(),
   dueOn: date("due_on"),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt,
   updatedAt,
+  weekNumber: smallint("week_number"),
+  estHours: numeric("est_hours", { precision: 4, scale: 1 }),
+  kind: text("kind").notNull().default("core"), // core | stretch
+  addedInAdjustment: boolean("added_in_adjustment").notNull().default(false),
 }, (t) => [
   foreignKey({
     columns: [t.planId, t.userId],
@@ -553,11 +590,14 @@ export const actionTasks = pgTable("action_tasks", {
   index("action_tasks_user_plan_idx").on(t.userId, t.planId),
   uniqueIndex("action_tasks_plan_origin_key_uq").on(t.planId, t.originKey).where(sql`${t.originKey} is not null`),
   check("action_tasks_status", sql`${t.status} in ('todo', 'doing', 'done')`),
-  check("action_tasks_origin", sql`${t.origin} in ('template', 'user', 'preserved')`),
+  check("action_tasks_origin", sql`${t.origin} in ('template', 'user', 'preserved', 'ai')`),
   check(
     "action_tasks_phase",
     sql`${t.phase} is null or ${t.phase} in ('practice', 'prepare', 'explore', 'reflect')`,
   ),
+  check("action_tasks_kind", sql`${t.kind} in ('core', 'stretch')`),
+  check("action_tasks_week_number", sql`${t.weekNumber} is null or (${t.weekNumber} between 1 and 16)`),
+  check("action_tasks_est_hours", sql`${t.estHours} is null or (${t.estHours} > 0 and ${t.estHours} <= 20)`),
 ]);
 
 export const actionSkillProgress = pgTable("action_skill_progress", {
@@ -590,6 +630,117 @@ export const actionSkillProgress = pgTable("action_skill_progress", {
   check("action_skill_progress_progress", sql`${t.progress} in ('unrated', 'learning', 'comfortable')`),
 ]);
 
+// Skill catalogue for projects (0016). Not the co-op `skills` table: those ids are uuids.
+export const actionSkills = pgTable("action_skills", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  family: text("family").notNull(),
+  description: text("description").notNull().default(""),
+  source: text("source").notNull(),
+  onetElementId: text("onet_element_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt,
+  updatedAt,
+}, (t) => [
+  check("action_skills_source", sql`${t.source} in ('onet', 'founder')`),
+]);
+
+export const occupationSkills = pgTable("occupation_skills", {
+  occupationId: text("occupation_id").notNull(),
+  skillId: text("skill_id").notNull().references(() => actionSkills.id, { onDelete: "cascade" }),
+  importance: smallint("importance").notNull(),
+  targetLevel: smallint("target_level").notNull(),
+}, (t) => [
+  primaryKey({ name: "occupation_skills_pk", columns: [t.occupationId, t.skillId] }),
+  check("occupation_skills_occupation", sql`${t.occupationId} ~ '^occ:onet:[0-9]{2}-[0-9]{4}[.][0-9]{2}$'`),
+  check("occupation_skills_importance", sql`${t.importance} between 1 and 5`),
+  check("occupation_skills_target_level", sql`${t.targetLevel} between 1 and 5`),
+]);
+
+export const studentSkills = pgTable("student_skills", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  skillId: text("skill_id").notNull().references(() => actionSkills.id, { onDelete: "cascade" }),
+  rating: smallint("rating").notNull(),
+  source: text("source").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "student_skills_pk", columns: [t.userId, t.skillId] }),
+  check("student_skills_rating", sql`${t.rating} between 1 and 5`),
+  check("student_skills_source", sql`${t.source} in ('self', 'project')`),
+]);
+
+export const projectChatMessages = pgTable("project_chat_messages", {
+  id: uuid("id").primaryKey(),
+  planId: uuid("plan_id").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  createdAt,
+}, (t) => [
+  foreignKey({
+    columns: [t.planId, t.userId],
+    foreignColumns: [actionPlans.id, actionPlans.userId],
+    name: "project_chat_messages_plan_user_fk",
+  }).onDelete("cascade"),
+  index("project_chat_messages_plan_created_idx").on(t.planId, t.createdAt),
+  index("project_chat_messages_user_idx").on(t.userId),
+  check("project_chat_messages_role", sql`${t.role} in ('user', 'assistant')`),
+  check("project_chat_messages_content", sql`char_length(${t.content}) between 1 and 8000`),
+]);
+
+export const projectCheckins = pgTable("project_checkins", {
+  id: uuid("id").primaryKey(),
+  planId: uuid("plan_id").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  weekNumber: smallint("week_number").notNull(),
+  difficulty: text("difficulty").notNull(),
+  hoursSpent: numeric("hours_spent", { precision: 4, scale: 1 }),
+  note: text("note"),
+  createdAt,
+}, (t) => [
+  foreignKey({
+    columns: [t.planId, t.userId],
+    foreignColumns: [actionPlans.id, actionPlans.userId],
+    name: "project_checkins_plan_user_fk",
+  }).onDelete("cascade"),
+  unique("project_checkins_plan_week_uq").on(t.planId, t.weekNumber),
+  index("project_checkins_user_idx").on(t.userId),
+  check("project_checkins_difficulty", sql`${t.difficulty} in ('too_easy', 'about_right', 'too_hard')`),
+  check("project_checkins_week_number", sql`${t.weekNumber} between 1 and 16`),
+  check("project_checkins_hours_spent", sql`${t.hoursSpent} is null or (${t.hoursSpent} between 0 and 80)`),
+  check("project_checkins_note", sql`${t.note} is null or char_length(${t.note}) <= 2000`),
+]);
+
+export const serviceFeedback = pgTable("service_feedback", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").references(() => actionPlans.id, { onDelete: "set null" }),
+  context: text("context").notNull(),
+  rating: smallint("rating").notNull(),
+  worked: text("worked"),
+  change: text("change"),
+  okToContact: boolean("ok_to_contact").notNull().default(false),
+  createdAt,
+}, (t) => [
+  foreignKey({
+    columns: [t.planId, t.userId],
+    foreignColumns: [actionPlans.id, actionPlans.userId],
+    name: "service_feedback_plan_user_fk",
+  }).onDelete("no action"),
+  index("service_feedback_user_idx").on(t.userId),
+  uniqueIndex("service_feedback_plan_uq").on(t.planId).where(sql`${t.planId} is not null`),
+  index("service_feedback_created_idx").on(t.createdAt),
+  check("service_feedback_context", sql`${t.context} in ('project_complete')`),
+  check("service_feedback_rating", sql`${t.rating} between 1 and 5`),
+  check("service_feedback_worked", sql`${t.worked} is null or char_length(${t.worked}) <= 2000`),
+  check("service_feedback_change", sql`${t.change} is null or char_length(${t.change}) <= 2000`),
+]);
+
 export type ActionPlan = typeof actionPlans.$inferSelect;
 export type ActionTask = typeof actionTasks.$inferSelect;
 export type ActionSkillProgress = typeof actionSkillProgress.$inferSelect;
+export type ActionSkill = typeof actionSkills.$inferSelect;
+export type StudentSkill = typeof studentSkills.$inferSelect;
+export type ProjectChatMessageRow = typeof projectChatMessages.$inferSelect;
+export type ProjectCheckin = typeof projectCheckins.$inferSelect;
+export type ServiceFeedback = typeof serviceFeedback.$inferSelect;

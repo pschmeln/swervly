@@ -29,9 +29,13 @@ function errorText(error: unknown): string {
 
 export { isUniqueViolation } from "@/lib/db-errors";
 
-/** True when Action tables are missing (migration 0009 not applied). */
+/**
+ * True when Action tables are missing (migration 0009 not applied).
+ * A missing new column is not this case: that must fail the export instead of hiding saved plans.
+ */
 export function isMissingActionRelation(error: unknown): boolean {
   const message = errorText(error);
   if (!/action_(plans|tasks|skill_progress)/i.test(message)) return false;
-  return /does not exist|undefined_table|42P01/i.test(message);
+  if (/column\s+"/i.test(message)) return false;
+  return /relation\s+"[^"]+"\s+does not exist|undefined_table|42P01/i.test(message);
 }
