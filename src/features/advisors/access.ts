@@ -188,11 +188,11 @@ export async function advisorStudentList(advisor: ApprovedAdvisor): Promise<Shar
 }
 
 /**
- * "This user is a student at this school with full access", for the detail check and the list:
- * exact domain, policy agreed, onboarded, and not an APPROVED advisor. A pending or revoked advisor
- * request doesn't stop someone being a student.
+ * "This user is a student at this school with full access", for the detail check, the list, and the
+ * P6 whole-school cohort: exact domain, policy agreed, onboarded, and not an APPROVED advisor. A
+ * pending or revoked advisor request doesn't stop someone being a student.
  */
-function fullAccessStudent(schoolId: string) {
+export function fullAccessStudent(schoolId: string) {
   return and(
     sql`exists (select 1 from ${schoolDomains} where ${schoolDomains.schoolId} = ${schoolId} and ${schoolDomains.domain} = ${users.school})`,
     gte(users.privacyPolicyVersion, FULL_ACCESS_MIN_POLICY),

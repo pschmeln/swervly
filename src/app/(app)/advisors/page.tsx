@@ -6,6 +6,7 @@ import { ADVISOR_INTRO, APPROVED, NO_SCHOOL, PENDING, REVOKED } from "@/features
 import { requireAdvisorPageUser } from "@/features/advisors/page-gate";
 import { advisorDashboard } from "@/features/advisors/roster";
 import { advisorStateFor, requireApprovedAdvisor } from "@/features/advisors/server";
+import { loadAdvisorStats } from "@/features/advisors/stats";
 import { ROUTES } from "@/lib/constants";
 import { isFounderEmail } from "@/lib/founders";
 
@@ -23,9 +24,11 @@ export default async function AdvisorsPage({ searchParams }: { searchParams: Pro
   const user = await requireAdvisorPageUser();
   const query = ListQuery.parse(await searchParams);
   const state = await advisorStateFor(user);
-  // The same server-side role check the advisor endpoints use.
-  const dashboard =
-    state.kind === "approved" ? await advisorDashboard(await requireApprovedAdvisor(user), { page: query.page, caseload: query.caseload === "1" }) : null;
+  // The same server-side role check the advisor endpoints use. The school comes from that check.
+  const options = { page: query.page, caseload: query.caseload === "1" };
+  const advisor = state.kind === "approved" ? await requireApprovedAdvisor(user) : null;
+  const dashboard = advisor ? await advisorDashboard(advisor, options) : null;
+  const stats = advisor ? await loadAdvisorStats(advisor, { caseload: options.caseload }) : null;
   return (
     <PageShell title="Advisors">
       <Card>
@@ -50,7 +53,7 @@ export default async function AdvisorsPage({ searchParams }: { searchParams: Pro
           </div>
         </Card>
       ) : null}
-      {dashboard ? <AdvisorDashboardView dashboard={dashboard} /> : null}
+      {dashboard && stats ? <AdvisorDashboardView dashboard={dashboard} stats={stats} /> : null}
     </PageShell>
   );
 }

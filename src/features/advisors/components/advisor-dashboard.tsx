@@ -3,8 +3,10 @@ import { Card } from "@/components/ui";
 import { focusRing } from "@/components/ui/focus-ring";
 import { ROUTES } from "@/lib/constants";
 import type { StudentListPage } from "@/features/advisors/access";
+import type { AdvisorStatsView } from "@/features/advisors/stats";
 import type { AdvisorDashboard, GroupStats, SafeCount } from "@/features/advisors/roster";
 import { NO_CASELOAD_STUDENTS } from "@/features/advisors/copy";
+import { AdvisorStatsCard } from "./advisor-stats";
 import { RosterManager } from "./roster-manager";
 
 export const FEWER_THAN_TWO = "Fewer than 2";
@@ -137,8 +139,8 @@ function RankedList({ title, items }: { title: string; items: GroupStats["topDir
   );
 }
 
-/** An approved advisor's page (item 15, PR 6.2): their roster, roster stats, and school-wide totals. */
-export function AdvisorDashboardView({ dashboard }: { dashboard: AdvisorDashboard }) {
+/** An approved advisor's page: roster, the P5 student list, P6 group details, and the original totals. */
+export function AdvisorDashboardView({ dashboard, stats = null }: { dashboard: AdvisorDashboard; stats?: AdvisorStatsView | null }) {
   return (
     <div className="grid gap-4">
       <Card>
@@ -164,6 +166,16 @@ export function AdvisorDashboardView({ dashboard }: { dashboard: AdvisorDashboar
         )}
       </Card>
       )}
+      {stats ? (
+        stats.available ? (
+          <AdvisorStatsCard stats={stats} />
+        ) : (
+          <Card>
+            <h2 className="text-lg font-semibold">Group details</h2>
+            <p className="mt-2 text-neutral-800">{stats.reason === "caseload" ? CASELOAD_OFF : ROSTER_OFF}</p>
+          </Card>
+        )
+      ) : null}
       <StatsBlock title="Your roster" note={ROSTER_STATS_NOTE} stats={dashboard.roster} studentsLabel="Sharing with your school's advisors" />
       <StatsBlock title="Your whole school" note={SCHOOL_STATS_NOTE} stats={dashboard.school} studentsLabel="Signed up" />
     </div>
