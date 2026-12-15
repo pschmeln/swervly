@@ -1,11 +1,13 @@
 import { z } from "zod";
-import { Card, PageShell } from "@/components/ui";
+import { Button, Card, PageShell } from "@/components/ui";
 import { AdvisorDashboardView } from "@/features/advisors/components/advisor-dashboard";
 import { AdvisorRequestForm } from "@/features/advisors/components/advisor-request-form";
 import { ADVISOR_INTRO, APPROVED, NO_SCHOOL, PENDING, REVOKED } from "@/features/advisors/copy";
 import { requireAdvisorPageUser } from "@/features/advisors/page-gate";
 import { advisorDashboard } from "@/features/advisors/roster";
 import { advisorStateFor, requireApprovedAdvisor } from "@/features/advisors/server";
+import { ROUTES } from "@/lib/constants";
+import { isFounderEmail } from "@/lib/founders";
 
 export const metadata = { title: "Advisors" };
 
@@ -39,6 +41,15 @@ export default async function AdvisorsPage({ searchParams }: { searchParams: Pro
           </div>
         ) : null}
       </Card>
+      {dashboard && isFounderEmail(user.email) ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Co-op feedback</h2>
+          <p className="mt-2 text-neutral-700">What students said about their co-ops, grouped by employer.</p>
+          <div className="mt-4">
+            <Button href={ROUTES.advisorFeedback} variant="secondary" className="w-full sm:w-auto">Read co-op feedback</Button>
+          </div>
+        </Card>
+      ) : null}
       {dashboard ? <AdvisorDashboardView dashboard={dashboard} /> : null}
     </PageShell>
   );

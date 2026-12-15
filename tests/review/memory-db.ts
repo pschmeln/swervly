@@ -28,7 +28,11 @@ type MemoryTable =
   | "major_submissions"
   | "community_helpful"
   | "community_reports"
-  | "skills";
+  | "skills"
+  | "schools"
+  | "school_domains"
+  | "coop_feedback"
+  | "advisor_accounts";
 type Scope = Record<string, MemoryRow>;
 
 type Part =
@@ -56,6 +60,10 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   community_helpful: [],
   community_reports: [],
   skills: [],
+  schools: [],
+  school_domains: [],
+  coop_feedback: [],
+  advisor_accounts: [],
 };
 
 function tableRows(name: string): MemoryRow[] {
@@ -365,6 +373,10 @@ export function resetMemory(): void {
   tables.community_helpful = [];
   tables.community_reports = [];
   tables.skills = [];
+  tables.schools = [];
+  tables.school_domains = [];
+  tables.coop_feedback = [];
+  tables.advisor_accounts = [];
 }
 
 export function seedMemory(table: MemoryTable, rows: readonly object[]): void {
@@ -381,4 +393,9 @@ export function memorySnapshot(): { rotations: MemoryRow[]; reviews: MemoryRow[]
 
 export function memoryUsers(): MemoryRow[] {
   return structuredClone(tables.users);
+}
+
+/** Any table's rows, for tests that check what a handler wrote or left alone. */
+export function memoryRows(table: MemoryTable): MemoryRow[] {
+  return structuredClone(tables[table]);
 }

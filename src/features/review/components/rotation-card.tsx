@@ -114,6 +114,13 @@ export function RotationCard({ rotation }: { rotation: RotationListItem }) {
           >
             {deleting ? "Deleting…" : "Delete"}
           </Button>
+          <Button
+            href={`${ROUTES.coopFeedback}?rotation=${rotation.id}`}
+            variant="secondary"
+            disabled={deleting}
+          >
+            Send anonymous feedback
+          </Button>
         </div>
         {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>
