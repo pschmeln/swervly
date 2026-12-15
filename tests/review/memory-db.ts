@@ -44,6 +44,7 @@ type MemoryTable =
   | "project_chat_messages"
   | "project_checkins"
   | "service_feedback"
+  | "advisor_chat_messages"
   | "ai_usage";
 type Scope = Record<string, MemoryRow>;
 
@@ -87,6 +88,7 @@ const tables: Record<MemoryTable, MemoryRow[]> = {
   project_chat_messages: [],
   project_checkins: [],
   service_feedback: [],
+  advisor_chat_messages: [],
   ai_usage: [],
 };
 
@@ -435,6 +437,7 @@ export function resetMemory(): void {
   tables.project_chat_messages = [];
   tables.project_checkins = [];
   tables.service_feedback = [];
+  tables.advisor_chat_messages = [];
   tables.ai_usage = [];
 }
 
