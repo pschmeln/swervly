@@ -8,7 +8,6 @@ import { db } from "@/db";
 import {
   actionPlans,
   actionTasks,
-  aiUsage,
   projectChatMessages,
   projectCheckins,
   studentSkills,
@@ -58,13 +57,6 @@ function isUndefinedColumn(error: unknown): boolean {
     if (typeof part === "object" && part !== null && (part as { code?: unknown }).code === "42703") return true;
     return part instanceof Error && /\b42703\b/.test(part.message);
   });
-}
-
-function isMissingUsageTable(error: unknown): boolean {
-  const text = errorChain(error)
-    .map((part) => (part instanceof Error ? part.message : typeof part === "string" ? part : ""))
-    .join("\n");
-  return /ai_usage/i.test(text) && /does not exist|undefined_table|42P01|Unexpected table/i.test(text);
 }
 
 /** Missing 0016 columns and tables stay quiet on the page. Older columns still throw from account export. */
@@ -222,21 +214,74 @@ async function readMessages(userId: string, planId: string): Promise<WeeklyPlanV
   }
 }
 
-async function adjustmentsThisWeek(userId: string, now: Date): Promise<number> {
-  try {
-    const rows = await db
-      .select({ createdAt: aiUsage.createdAt })
-      .from(aiUsage)
-      .where(and(eq(aiUsage.userId, userId), eq(aiUsage.feature, "project_replan")));
-    const start = now.getTime() - WEEK_MS;
-    return rows.filter((row) => {
-      const time = row.createdAt.getTime();
-      return time >= start && time <= now.getTime();
-    }).length;
-  } catch (error) {
-    if (isMissingUsageTable(error) || isUndefinedTable(error) || isUndefinedColumn(error)) return 0;
-    throw error;
+function inRollingWeek(time: number, now: Date): boolean {
+  return time >= now.getTime() - WEEK_MS && time <= now.getTime();
+}
+
+function instant(value: unknown): number | null {
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? null : time;
   }
+  if (typeof value === "string" && value.trim()) {
+    const time = Date.parse(value);
+    return Number.isNaN(time) ? null : time;
+  }
+  return null;
+}
+
+/**
+ * Accept times live in action_plans.model, which nothing else writes.
+ * null means the column is empty. A JSON array of strings is the log.
+ * Any other value is left untouched, so this returns null.
+ */
+function parseAcceptTimes(value: unknown): string[] | null {
+  if (value == null) return [];
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) return null;
+  return parsed;
+}
+
+function countAcceptTimes(times: readonly string[], now: Date): number {
+  let count = 0;
+  for (const stamp of times) {
+    const time = instant(stamp);
+    if (time != null && inRollingWeek(time, now)) count += 1;
+  }
+  return count;
+}
+
+/** One accept can insert several tasks. Those share a created_at, so they count once. */
+async function adjustmentBatches(userId: string, now: Date): Promise<number> {
+  const rows = await db
+    .select({ createdAt: actionTasks.createdAt })
+    .from(actionTasks)
+    .where(and(eq(actionTasks.userId, userId), eq(actionTasks.addedInAdjustment, true)));
+  const seen = new Set<number>();
+  for (const row of rows) {
+    const time = instant(row.createdAt);
+    if (time != null && inRollingWeek(time, now)) seen.add(time);
+  }
+  return seen.size;
+}
+
+/**
+ * Accepted schedule changes in the rolling 7 days.
+ * project_replan usage rows are the model-call cap inside aiObject, not this cap.
+ * A proposal that is not accepted does not count.
+ */
+async function acceptedThisWeek(userId: string, plan: ActionPlan, now: Date): Promise<{ count: number; times: string[] | null }> {
+  const times = parseAcceptTimes(plan.model);
+  const fromTasks = await adjustmentBatches(userId, now);
+  const fromLog = times == null ? 0 : countAcceptTimes(times, now);
+  return { count: Math.max(fromLog, fromTasks), times };
 }
 
 function signalFrom(checkins: readonly SavedCheckin[], tasks: readonly MergeTask[]): WeekSignal | null {
@@ -315,12 +360,12 @@ export async function loadWeeklyPlan(userId: string, now = new Date()): Promise<
     const limits = limitsFor(bundle.plan);
     const tasks = mergeTasks(bundle.tasks);
     if (!limits || tasks.length === 0) return null;
-    const [checkins, messages, adjustments] = await Promise.all([
+    const [checkins, messages, accepted] = await Promise.all([
       readCheckins(userId, bundle.plan.id),
       readMessages(userId, bundle.plan.id),
-      adjustmentsThisWeek(userId, now),
+      acceptedThisWeek(userId, bundle.plan, now),
     ]);
-    return viewFor(bundle.plan, tasks, limits, checkins, messages, adjustments, now);
+    return viewFor(bundle.plan, tasks, limits, checkins, messages, accepted.count, now);
   } catch (error) {
     if (isQuietWeeklyError(error)) return null;
     throw error;
@@ -354,8 +399,8 @@ export async function saveCheckin(userId: string, input: CheckinInput, now = new
     failUnavailable(error);
   }
   const checkins = await readCheckins(userId, plan.id);
-  const [messages, adjustments] = await Promise.all([readMessages(userId, plan.id), adjustmentsThisWeek(userId, now)]);
-  return viewFor(plan, tasks, limits, checkins, messages, adjustments, now);
+  const [messages, accepted] = await Promise.all([readMessages(userId, plan.id), acceptedThisWeek(userId, plan, now)]);
+  return viewFor(plan, tasks, limits, checkins, messages, accepted.count, now);
 }
 
 function chatContext(plan: ActionPlan, tasks: readonly MergeTask[], limits: MergeLimits, now: Date) {
@@ -495,8 +540,8 @@ function changeLimits(
 }
 
 async function assertOffer(userId: string, offer: ScheduleChange, tasks: readonly MergeTask[], plan: ActionPlan, limits: MergeLimits, now: Date) {
-  const adjustments = await adjustmentsThisWeek(userId, now);
-  if (adjustments >= ADJUSTMENTS_PER_WEEK) {
+  const accepted = await acceptedThisWeek(userId, plan, now);
+  if (accepted.count >= ADJUSTMENTS_PER_WEEK) {
     throw new ApiError(429, "ai_cap_reached", REPLAN_CAP_MESSAGE);
   }
   if (offer === "timeframe") return;
@@ -505,7 +550,7 @@ async function assertOffer(userId: string, offer: ScheduleChange, tasks: readonl
     currentWeek: currentWeekNumber(plan.startedAt, limits.totalWeeks, now),
     totalWeeks: limits.totalWeeks,
     signal: signalFrom(await readCheckins(userId, plan.id), tasks),
-    adjustmentsThisWeek: adjustments,
+    adjustmentsThisWeek: accepted.count,
   });
   if (!offers.includes(offer as Offer)) {
     throw new ApiError(400, "offer_unavailable", "That change is not available right now.");
@@ -573,8 +618,8 @@ export async function proposeChange(userId: string, input: ReplanInput, now = ne
 
 export async function acceptChange(userId: string, input: AcceptReplanInput, now = new Date()): Promise<WeeklyPlanView> {
   const { plan, tasks, limits } = await requireBundle(userId, input.planId);
-  const adjustments = await adjustmentsThisWeek(userId, now);
-  if (adjustments >= ADJUSTMENTS_PER_WEEK) {
+  const accepted = await acceptedThisWeek(userId, plan, now);
+  if (accepted.count >= ADJUSTMENTS_PER_WEEK) {
     throw new ApiError(429, "ai_cap_reached", REPLAN_CAP_MESSAGE);
   }
   const next: MergeLimits = {
@@ -621,6 +666,7 @@ export async function acceptChange(userId: string, input: AcceptReplanInput, now
     db.delete(actionTasks).where(and(eq(actionTasks.userId, userId), eq(actionTasks.id, id))),
   );
   const inserts = rows.map((row) => db.insert(actionTasks).values(row));
+  const acceptLog = accepted.times == null ? null : JSON.stringify([...accepted.times, now.toISOString()]);
   const update = db
     .update(actionPlans)
     .set({
@@ -631,6 +677,7 @@ export async function acceptChange(userId: string, input: AcceptReplanInput, now
       horizonWeeks: next.totalWeeks,
       adjustmentCount: plan.adjustmentCount + 1,
       updatedAt: now,
+      ...(acceptLog == null ? {} : { model: acceptLog }),
     })
     .where(and(eq(actionPlans.userId, userId), eq(actionPlans.id, plan.id), eq(actionPlans.status, "active")));
   try {
@@ -639,6 +686,10 @@ export async function acceptChange(userId: string, input: AcceptReplanInput, now
     failUnavailable(error);
   }
   const refreshed = await requireBundle(userId, plan.id);
-  const [checkins, messages] = await Promise.all([readCheckins(userId, plan.id), readMessages(userId, plan.id)]);
-  return viewFor(refreshed.plan, refreshed.tasks, refreshed.limits, checkins, messages, adjustments + 1, now);
+  const [checkins, messages, saved] = await Promise.all([
+    readCheckins(userId, plan.id),
+    readMessages(userId, plan.id),
+    acceptedThisWeek(userId, refreshed.plan, now),
+  ]);
+  return viewFor(refreshed.plan, refreshed.tasks, refreshed.limits, checkins, messages, saved.count, now);
 }

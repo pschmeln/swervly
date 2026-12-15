@@ -6,7 +6,7 @@
  * Lighten: the week felt too hard, or the hours spent are over 130% of the planned hours.
  * Catch up: past weeks still have at least as many open tasks as one of those weeks.
  * Ahead by a week: every task through the current week is done. Offer Add more or Finish early.
- * Offers stop after 3 accepted changes in the current week.
+ * Offers stop after 3 accepted changes in a rolling 7 days.
  */
 import type { Difficulty, Offer } from "@/features/action/weekly-types";
 

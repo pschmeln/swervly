@@ -1,7 +1,10 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { actionPlans, aiUsage } from "@/db/schema";
 import { decideOffers, dueCheckinWeek, homePlanSummary } from "@/features/action/adjust";
 import { checkProject } from "@/features/action/project-output";
 import { mergeRemaining, type MergeLimits, type MergeTask } from "@/features/action/replan-merge";
+import { REPLAN_CAP_MESSAGE } from "@/features/action/weekly-types";
 import { nextStep } from "@/features/home/next-step";
 import { AiCapError } from "@/lib/ai/errors";
 
@@ -509,6 +512,134 @@ describe("weekly routes", () => {
     expect(mocks.aiObject).not.toHaveBeenCalled();
     expect(memoryRows("action_plans").find((row) => row.id === PLAN_B)?.adjustmentCount).toBe(0);
     expect(memoryRows("action_tasks").some((row) => row.title === "Too much")).toBe(false);
+  });
+
+  const fittingAccept = {
+    planId: PLAN_B,
+    hoursPerWeek: 4,
+    totalWeeks: 2,
+    budgetUsd: 25,
+    weeks: [
+      {
+        week_number: 2,
+        goal: "Finish the last piece.",
+        tasks: [
+          { title: "Set up the last piece", hours: 2, kind: "core" as const },
+          { title: "Check the last result", hours: 2, kind: "core" as const },
+          { title: "Run one extra trial", hours: 0.4, kind: "stretch" as const },
+        ],
+      },
+    ],
+  };
+
+  function daysAgo(days: number): string {
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  }
+
+  async function setPlan(patch: { model?: string | null; adjustmentCount?: number }) {
+    await db.update(actionPlans).set(patch).where(eq(actionPlans.id, PLAN_B));
+  }
+
+  async function seedReplanUsage() {
+    for (let index = 0; index < 3; index += 1) {
+      await db.insert(aiUsage).values({
+        id: `cccccccc-cccc-4ccc-8ccc-ccccccccccc${index}`,
+        userId: USER_B,
+        feature: "project_replan",
+        scopeId: PLAN_B,
+        model: "test",
+        tokensIn: 1,
+        tokensOut: 1,
+        createdAt: new Date(),
+      });
+    }
+  }
+
+  it("accepts the third change in seven days and stores three timestamps", async () => {
+    const earlier = [daysAgo(2), daysAgo(1)];
+    await setPlan({ model: JSON.stringify(earlier), adjustmentCount: 2 });
+    await seedReplanUsage();
+    const response = await call(acceptPost, fittingAccept).response;
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { capReached: boolean } };
+    expect(body.data.capReached).toBe(true);
+    expect(mocks.aiObject).not.toHaveBeenCalled();
+    const plan = memoryRows("action_plans").find((row) => row.id === PLAN_B);
+    expect(plan?.adjustmentCount).toBe(3);
+    const saved = JSON.parse(String(plan?.model)) as string[];
+    expect(saved.slice(0, 2)).toEqual(earlier);
+    expect(saved).toHaveLength(3);
+    expect(Number.isNaN(Date.parse(saved[2] ?? ""))).toBe(false);
+    expect(plan?.styleProfile).toMatchObject({ version: 1 });
+    expect(memoryRows("action_tasks").find((row) => row.id === "dddddddd-dddd-4ddd-8ddd-dddddddddd21")).toMatchObject({
+      title: "Set up the work",
+      status: "done",
+    });
+  });
+
+  it("refuses a fourth accept and does not change tasks or adjustment_count", async () => {
+    const earlier = [daysAgo(3), daysAgo(2), daysAgo(1)];
+    await setPlan({ model: JSON.stringify(earlier), adjustmentCount: 3 });
+    const beforeTasks = memoryRows("action_tasks");
+    const response = await call(acceptPost, fittingAccept).response;
+    expect(response.status).toBe(429);
+    const body = (await response.json()) as { error: { message: string } };
+    expect(body.error.message).toBe(REPLAN_CAP_MESSAGE);
+    const plan = memoryRows("action_plans").find((row) => row.id === PLAN_B);
+    expect(plan?.adjustmentCount).toBe(3);
+    expect(plan?.model).toBe(JSON.stringify(earlier));
+    expect(memoryRows("action_tasks")).toEqual(beforeTasks);
+    expect(mocks.aiObject).not.toHaveBeenCalled();
+  });
+
+  it("does not count project_replan usage rows when no accepts are stored", async () => {
+    await seedReplanUsage();
+    const response = await call(acceptPost, fittingAccept).response;
+    expect(response.status).toBe(200);
+    expect(mocks.aiObject).not.toHaveBeenCalled();
+    const plan = memoryRows("action_plans").find((row) => row.id === PLAN_B);
+    expect(plan?.adjustmentCount).toBe(1);
+    expect(JSON.parse(String(plan?.model))).toHaveLength(1);
+  });
+
+  it("leaves a non-log model value in place and still counts adjustment tasks", async () => {
+    await setPlan({ model: "synthetic-model", adjustmentCount: 1 });
+    const allowed = await call(acceptPost, fittingAccept).response;
+    expect(allowed.status).toBe(200);
+    expect(memoryRows("action_plans").find((row) => row.id === PLAN_B)?.model).toBe("synthetic-model");
+
+    resetMemory();
+    seedPlans();
+    await setPlan({ model: "synthetic-model", adjustmentCount: 4 });
+    const base = Date.now();
+    for (let index = 0; index < 3; index += 1) {
+      seedMemory("action_tasks", [
+        {
+          id: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee${index}`,
+          planId: PLAN_B,
+          userId: USER_B,
+          title: `Adjusted ${index}`,
+          status: "todo",
+          sortOrder: 20 + index,
+          origin: "ai",
+          originKey: `replan-seed-${index}`,
+          explanation: "Finish the last piece.",
+          weekNumber: 2,
+          estHours: "0.1",
+          kind: "stretch",
+          addedInAdjustment: true,
+          createdAt: new Date(base - index * 60_000),
+          updatedAt: new Date(base - index * 60_000),
+        },
+      ]);
+    }
+    const beforeTasks = memoryRows("action_tasks");
+    const refused = await call(acceptPost, fittingAccept).response;
+    expect(refused.status).toBe(429);
+    const plan = memoryRows("action_plans").find((row) => row.id === PLAN_B);
+    expect(plan?.model).toBe("synthetic-model");
+    expect(plan?.adjustmentCount).toBe(4);
+    expect(memoryRows("action_tasks")).toEqual(beforeTasks);
   });
 });
 
