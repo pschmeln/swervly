@@ -12,6 +12,7 @@ function view(partial: Partial<PlanSetupView>): PlanSetupView {
     resumeStep: 1,
     finished: false,
     hasActivePlan: false,
+    hasActiveProject: false,
     ...partial,
   };
 }
