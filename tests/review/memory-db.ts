@@ -180,13 +180,16 @@ function evalSql(expression: SQL, scope: Scope): boolean {
 
   const columns = parts.filter((part) => part.type === "column");
   const params = parts.filter((part) => part.type === "param");
-  const equals = parts.find((part) => part.type === "op" && part.text === "=");
-  if (!equals || columns.length === 0) {
+  // eq() renders "=", ne() renders "<>".
+  const comparison = parts.find((part) => part.type === "op" && (part.text === "=" || part.text === "<>"));
+  if (comparison?.type !== "op" || columns.length === 0) {
     throw new Error("Unsupported predicate");
   }
   const left = readColumn(columns[0].value, scope);
   const right =
     params.length > 0 ? params[0].value : readColumn(columns[1]?.value as Column, scope);
+  // SQL: a comparison with NULL is never true.
+  if (comparison.text === "<>") return left != null && right != null && !Object.is(left, right);
   return Object.is(left, right);
 }
 

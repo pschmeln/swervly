@@ -450,6 +450,19 @@ describe("weekly routes", () => {
     expect(saved.every((row) => row.userId === USER_B && row.planId === PLAN_B)).toBe(true);
   });
 
+  it("saves neither message when the helper's answer fails or is empty", async () => {
+    mocks.aiStream.mockResolvedValue({ text: Promise.reject(new Error("provider refused")) });
+    const failed = await call(chatPost, { planId: PLAN_B, content: "What should I do next?" }).response;
+    expect(failed.status).toBe(502);
+    expect(((await failed.json()) as { error: { code: string } }).error.code).toBe("ai_failed");
+    expect(memoryRows("project_chat_messages")).toEqual([]);
+
+    mocks.aiStream.mockResolvedValue({ text: Promise.resolve("   ") });
+    const empty = await call(chatPost, { planId: PLAN_B, content: "Still there?" }).response;
+    expect(empty.status).toBe(502);
+    expect(memoryRows("project_chat_messages")).toEqual([]);
+  });
+
   it("shows a friendly limit message when the helper cap is reached", async () => {
     mocks.aiStream.mockRejectedValue(new AiCapError(new Date("2026-05-05T00:00:00.000Z")));
     const response = await call(chatPost, { planId: PLAN_B, content: "Another question." }).response;

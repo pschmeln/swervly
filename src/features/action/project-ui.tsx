@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Card, ErrorNote, TextInput } from "@/components/ui";
 import type { GeneratedProject } from "@/features/action/project-output";
 import { ROUTES } from "@/lib/constants";
@@ -58,9 +58,13 @@ export function ProjectGenerate({ planId, directionTitle }: { planId: string; di
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // `pending` only updates on the next render, so a fast double click could start two requests.
+  // The ref blocks the second one right away.
+  const busy = useRef(false);
 
   async function run(task: () => Promise<void>) {
-    if (pending) return;
+    if (busy.current) return;
+    busy.current = true;
     setPending(true);
     setError(null);
     try {
@@ -68,6 +72,7 @@ export function ProjectGenerate({ planId, directionTitle }: { planId: string; di
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong. Try again.");
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }

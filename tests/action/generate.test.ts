@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROJECT_EXAMPLES } from "@/content/project-examples";
 import { OCCUPATION_SKILLS, SKILLS } from "@/content/occupation-skills";
@@ -291,6 +292,33 @@ describe("owned project routes", () => {
     const after = await getActivePlan(USER_B);
     expect(after?.tasks.map((task) => task.id)).not.toContain(first!.id);
     expect(after?.plan.goalTitle).toBe(generated.title);
+  });
+
+  it("a second, overlapping accept gets 409 instead of a 500, and the first project stays", async () => {
+    const ratingMap: Record<string, SkillRatingValue> = {};
+    for (const row of ratingsFor(USER_B)) ratingMap[row.skillId] = 2;
+    const skillId = topGaps(OCCUPATION_SKILLS[MECH] ?? [], ratingMap)[0]?.skillId;
+    const generated = project("A measured campus build.", 0, skillId);
+    // The database rolls the colliding batch back; here the batch only reports the collision.
+    const collision = Object.assign(new Error("duplicate key value violates unique constraint"), {
+      code: "23505",
+      constraint: "action_tasks_plan_origin_key_uq",
+    });
+    const before = memoryRows("action_plans");
+    vi.spyOn(db, "batch").mockRejectedValueOnce(collision);
+    try {
+      const second = await call(acceptPost, { planId: PLAN_B, project: generated });
+      expect(second.status).toBe(409);
+      expect(((await second.json()) as { error: { code: string } }).error.code).toBe("already_accepted");
+    } finally {
+      vi.mocked(db.batch).mockRestore();
+    }
+    expect(memoryRows("action_plans")).toEqual(before);
+  });
+
+  it("accept never archives the plan it is activating", () => {
+    const text = readFileSync("src/features/action/generate-server.ts", "utf8");
+    expect(text).toContain('eq(actionPlans.status, "active"), ne(actionPlans.id, plan.id)');
   });
 
   it("still throws from account export when an older action_plans column is missing", async () => {
