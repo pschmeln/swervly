@@ -105,6 +105,7 @@ describe("project finish screen", () => {
       resumeStep: 3,
       finished: true,
       hasActivePlan: false,
+      hasActiveProject: false,
     };
     const html = renderToStaticMarkup(<PlanSetup initial={initial} startStep={2} />);
     expect(html).toContain("Step 2 of 3");

@@ -123,6 +123,7 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
   const chosen = await loadChosenDirection(userId);
   let draft: ActionPlan | null = null;
   let hasActivePlan = false;
+  let hasActiveProject = false;
   try {
     const [drafts, active] = await Promise.all([
       db
@@ -131,13 +132,14 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
         .where(and(eq(actionPlans.userId, userId), eq(actionPlans.status, "draft")))
         .limit(1),
       db
-        .select({ id: actionPlans.id })
+        .select({ id: actionPlans.id, kind: actionPlans.kind })
         .from(actionPlans)
         .where(and(eq(actionPlans.userId, userId), eq(actionPlans.status, "active")))
         .limit(1),
     ]);
     draft = drafts[0] ?? null;
     hasActivePlan = active.length > 0;
+    hasActiveProject = active[0]?.kind === "skill_project";
   } catch (error) {
     if (setupUnavailable(error)) return unavailableSetup();
     throw error;
@@ -178,6 +180,7 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
     resumeStep: resume.step,
     finished: resume.finished,
     hasActivePlan,
+    hasActiveProject,
   };
 }
 

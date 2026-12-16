@@ -43,7 +43,8 @@ export default async function ActionPage({
   return (
     <PageShell title="My plan" description="Confirm your direction, set a timeframe, rate your skills, and generate a project." width="wide">
       {setup ? <PlanSetup initial={setup} startStep={startStep} /> : null}
-      {setup?.available && setup.finished && !setup.hasActivePlan && setup.draft ? (
+      {/* A legacy active plan doesn't block a project: accepting one archives it. */}
+      {setup?.available && setup.finished && !setup.hasActiveProject && setup.draft ? (
         <ProjectGenerate planId={setup.draft.id} directionTitle={setup.direction?.title ?? "Your direction"} />
       ) : null}
       {weekly ? <WeeklyPlan initial={weekly} /> : null}

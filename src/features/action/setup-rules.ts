@@ -43,7 +43,10 @@ export type PlanSetupView = {
   skills: SetupSkillView[];
   resumeStep: SetupStep;
   finished: boolean;
+  /** Any active plan, including an old-style (legacy) one. The page shows it as "Current plan". */
   hasActivePlan: boolean;
+  /** An active skill project. Only this hides "Generate a project": accepting archives a legacy plan. */
+  hasActiveProject: boolean;
 };
 
 export const SetupDirectionInput = z.object({}).strict();
@@ -134,5 +137,6 @@ export function unavailableSetup(): PlanSetupView {
     resumeStep: 1,
     finished: false,
     hasActivePlan: false,
+    hasActiveProject: false,
   };
 }

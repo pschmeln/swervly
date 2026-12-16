@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { eq } from "drizzle-orm";
+import { actionPlans } from "@/db/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chosenDirectionView } from "@/features/direction/chosen";
 import { groupSkillsByFamily, setupResume, skillsComplete, timeframeTotal } from "@/features/action/setup-rules";
@@ -152,6 +154,25 @@ describe("My plan setup", () => {
     expect(resumed.skills.find((skill) => skill.skillId === first!.skillId)?.rating).toBe(4);
     expect(JSON.stringify(resumed)).not.toContain("serviceFeedback");
     expect(JSON.stringify(resumed)).not.toContain("secret-plan-a");
+  });
+
+  it("an old-style active plan doesn't hide Generate; an active skill project does", async () => {
+    const started = await saveSetupDirection(USER_B);
+    await saveSetupTimeframe(USER_B, { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 0 });
+    const done = await saveSetupRatings(USER_B, {
+      ratings: started.skills.map((skill) => ({ skillId: skill.skillId, rating: 2 as const })),
+      finish: true,
+    });
+    // USER_B's active plan (ACTIVE_B) is a legacy plan: it still shows as "Current plan".
+    expect(done).toMatchObject({ finished: true, hasActivePlan: true, hasActiveProject: false });
+    expect(done.draft).not.toBeNull();
+
+    await db.update(actionPlans).set({ kind: "skill_project" }).where(eq(actionPlans.id, ACTIVE_B));
+    expect(await loadPlanSetup(USER_B)).toMatchObject({ hasActivePlan: true, hasActiveProject: true });
+
+    // Another student's active project never counts for this one.
+    await db.update(actionPlans).set({ userId: USER_A }).where(eq(actionPlans.id, ACTIVE_B));
+    expect(await loadPlanSetup(USER_B)).toMatchObject({ hasActivePlan: false, hasActiveProject: false });
   });
 
   it("refuses to finish while a skill is unrated, then exports only this student's ratings", async () => {
@@ -325,6 +346,9 @@ describe("My plan setup", () => {
     expect(text).toContain("ActionDashboard");
     expect(text).toContain("<PlanSetup");
     expect(text).toContain("setup?.available !== true || setup.hasActivePlan");
+    // Only an active skill project hides Generate; a legacy plan is archived on accept.
+    expect(text).toContain("setup.finished && !setup.hasActiveProject && setup.draft");
+    expect(text).not.toContain("!setup.hasActivePlan");
   });
 
   it("keeps saved plans in the export when a 0016 table is missing", async () => {
