@@ -3,6 +3,7 @@
  * Zod checks the shape. The checks below decide whether the plan actually fits.
  */
 import { z } from "zod";
+import { BUDGET_USD } from "@/features/action/setup-rules";
 
 const line = (max: number) =>
   z
@@ -80,7 +81,7 @@ export function projectSchema(limits: ProjectLimits) {
           z
             .object({
               item: line(80).refine((item) => !hasLink(item), { error: "Materials cannot include links." }),
-              cost: z.number().int().min(0).max(300),
+              cost: z.number().int().min(BUDGET_USD.min).max(BUDGET_USD.max),
             })
             .strict(),
         )

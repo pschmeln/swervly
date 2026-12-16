@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, ErrorNote, Field, LikertScale, Select, TextInput } from "@/components/ui";
 import {
   BUDGET_PRESETS,
+  BUDGET_USD,
   groupSkillsByFamily,
   HOURS_PER_WEEK,
   isBudgetPreset,
@@ -97,7 +98,7 @@ export function PlanSetup({ initial, startStep }: { initial: PlanSetupView; star
 
   const hoursNumber = whole(hours, HOURS_PER_WEEK.min, HOURS_PER_WEEK.max);
   const weeksNumber = whole(weeks, TOTAL_WEEKS.min, TOTAL_WEEKS.max);
-  const budgetNumber = whole(budget, 0, 300);
+  const budgetNumber = whole(budget, BUDGET_USD.min, BUDGET_USD.max);
   const total =
     hoursNumber != null && weeksNumber != null && budgetNumber != null
       ? timeframeTotal(hoursNumber, weeksNumber, budgetNumber)
@@ -187,15 +188,17 @@ export function PlanSetup({ initial, startStep }: { initial: PlanSetupView; star
         {screen === 2 ? (
           <section className="grid min-w-0 gap-4">
             <h2 className="text-lg font-semibold text-ink">Timeframe</h2>
-            <Field label="Hours per week" htmlFor="setup-hours">
-              <Select id="setup-hours" value={hours} onChange={setHours} options={HOUR_OPTIONS} />
-            </Field>
-            <Field label="Weeks" htmlFor="setup-weeks">
-              <Select id="setup-weeks" value={weeks} onChange={setWeeks} options={WEEK_OPTIONS} />
-            </Field>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <Field label="Hours per week" htmlFor="setup-hours">
+                <Select id="setup-hours" value={hours} onChange={setHours} options={HOUR_OPTIONS} />
+              </Field>
+              <Field label="Weeks" htmlFor="setup-weeks">
+                <Select id="setup-weeks" value={weeks} onChange={setWeeks} options={WEEK_OPTIONS} />
+              </Field>
+            </div>
             <fieldset className="min-w-0 border-0 p-0">
               <legend className="text-sm font-semibold text-ink">Budget</legend>
-              <div className="mt-2 flex flex-col gap-2">
+              <div className="mt-2 flex flex-col gap-x-6 gap-y-1 sm:flex-row sm:flex-wrap">
                 {BUDGET_PRESETS.map((amount) => (
                   <label key={amount} className="flex min-h-12 items-center gap-3 text-base text-ink">
                     <input
@@ -219,13 +222,17 @@ export function PlanSetup({ initial, startStep }: { initial: PlanSetupView; star
                     checked={customBudget}
                     onChange={() => setCustomBudget(true)}
                   />
-                  Custom, up to $300
+                  Custom, up to ${BUDGET_USD.max}
                 </label>
               </div>
               {customBudget ? (
-                <div className="mt-2">
+                <div className="mt-2 flex max-w-xs items-center gap-2">
+                  <span aria-hidden="true" className="text-lg font-semibold text-ink">
+                    $
+                  </span>
                   <TextInput
                     id="setup-custom-budget"
+                    aria-label={`Custom budget in dollars, up to ${BUDGET_USD.max}`}
                     inputMode="numeric"
                     value={budget}
                     onChange={(event) => setBudget(event.target.value)}
@@ -268,39 +275,45 @@ export function PlanSetup({ initial, startStep }: { initial: PlanSetupView; star
           <section className="grid min-w-0 gap-5">
             <h2 className="text-lg font-semibold text-ink">Skill ratings</h2>
             <p className="text-sm text-ink-2">Rate every skill for this direction. You can change a rating later.</p>
+            <ol aria-label="What the numbers mean" className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-2">
+              {SKILL_RATING_ANCHORS.map((label, index) => (
+                <li key={label}>
+                  <span className="font-semibold text-ink">{index + 1}</span> {label}
+                </li>
+              ))}
+            </ol>
             {skills.length === 0 ? <p className="text-ink">This direction has no skill list yet.</p> : null}
             {groupSkillsByFamily(skills).map((group) => (
-              <div key={group.family} className="grid min-w-0 gap-4">
+              <div key={group.family} className="grid min-w-0 gap-3">
                 <h3 className="text-base font-semibold text-ink">{group.family}</h3>
-                {group.skills.map((skill) => (
-                  <fieldset key={skill.skillId} className="min-w-0 border-0 p-0">
-                    <legend className="mb-1 text-base font-medium text-ink">{skill.name}</legend>
-                    <p className="mb-2 text-sm text-ink-2">{skill.description}</p>
-                    <LikertScale
-                      name={skill.skillId}
-                      value={skill.rating}
-                      labels={SKILL_RATING_ANCHORS}
-                      onChange={(value) => {
-                        const rating = value as SkillRatingValue;
-                        setSkills((current) =>
-                          current.map((item) => (item.skillId === skill.skillId ? { ...item, rating } : item)),
-                        );
-                        void postSetup(ROUTES.actionSetupRatings, { ratings: [{ skillId: skill.skillId, rating }] })
-                          .then((next) => setView(next))
-                          .catch((caught: unknown) => {
-                            setError(caught instanceof Error ? caught.message : "Something went wrong. Try again.");
-                          });
-                      }}
-                    />
-                    <ul className="mt-2 grid gap-0.5 sm:hidden">
-                      {SKILL_RATING_ANCHORS.map((label, index) => (
-                        <li key={label} className="text-xs leading-snug text-ink-2">
-                          {index + 1} {label}
-                        </li>
-                      ))}
-                    </ul>
-                  </fieldset>
-                ))}
+                <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {group.skills.map((skill) => (
+                    <fieldset key={skill.skillId} className="min-w-0 rounded-xl border border-neutral-200 p-3">
+                      <legend className="sr-only">{skill.name}</legend>
+                      <p aria-hidden="true" className="text-base font-medium text-ink">
+                        {skill.name}
+                      </p>
+                      <p className="mb-2 text-sm leading-snug text-ink-2">{skill.description}</p>
+                      <LikertScale
+                        name={skill.skillId}
+                        value={skill.rating}
+                        labels={SKILL_RATING_ANCHORS}
+                        compact
+                        onChange={(value) => {
+                          const rating = value as SkillRatingValue;
+                          setSkills((current) =>
+                            current.map((item) => (item.skillId === skill.skillId ? { ...item, rating } : item)),
+                          );
+                          void postSetup(ROUTES.actionSetupRatings, { ratings: [{ skillId: skill.skillId, rating }] })
+                            .then((next) => setView(next))
+                            .catch((caught: unknown) => {
+                              setError(caught instanceof Error ? caught.message : "Something went wrong. Try again.");
+                            });
+                        }}
+                      />
+                    </fieldset>
+                  ))}
+                </div>
               </div>
             ))}
             <div className="flex flex-col gap-2 sm:flex-row">

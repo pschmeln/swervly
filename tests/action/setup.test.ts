@@ -175,6 +175,19 @@ describe("My plan setup", () => {
     expect(await loadPlanSetup(USER_B)).toMatchObject({ hasActivePlan: false, hasActiveProject: false });
   });
 
+  it("accepts a budget up to $500 and refuses $501", async () => {
+    await saveSetupDirection(USER_B);
+    const ok500 = await call(postTimeframe, "POST", { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 500 });
+    expect(ok500.status).toBe(200);
+    expect(memoryRows("action_plans").find((row) => row.userId === USER_B && row.status === "draft")?.budgetUsd).toBe(500);
+    const over = await call(postTimeframe, "POST", { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 501 });
+    expect(over.status).toBe(400);
+    // The database allows the same range (0017).
+    const schema = readFileSync("src/db/schema.ts", "utf8");
+    expect(schema).toContain("between 0 and 500)`),");
+    expect(readFileSync("drizzle/0017_budget_500.sql", "utf8")).toContain("between 0 and 500");
+  });
+
   it("refuses to finish while a skill is unrated, then exports only this student's ratings", async () => {
     const started = await saveSetupDirection(USER_B);
     await saveSetupTimeframe(USER_B, { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 0 });

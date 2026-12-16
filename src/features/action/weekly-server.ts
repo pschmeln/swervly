@@ -46,6 +46,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { aiStream } from "@/lib/ai/client";
 import { AiCapError, AiFailedError } from "@/lib/ai/errors";
+import { BUDGET_USD } from "@/features/action/setup-rules";
 import { isUndefinedTable } from "@/lib/db-errors";
 import { errorChain } from "@/lib/failure-chain";
 import { wrapAsData } from "@/lib/ai/prompt";
@@ -145,7 +146,7 @@ function limitsOf(plan: ActionPlan): { hoursPerWeek: number; totalWeeks: number;
   const totalWeeks = plan.totalWeeks;
   const budgetUsd = plan.budgetUsd;
   if (hoursPerWeek == null || totalWeeks == null || budgetUsd == null) return null;
-  if (hoursPerWeek < 1 || hoursPerWeek > 20 || totalWeeks < 2 || totalWeeks > 16 || budgetUsd < 0 || budgetUsd > 300) return null;
+  if (hoursPerWeek < 1 || hoursPerWeek > 20 || totalWeeks < 2 || totalWeeks > 16 || budgetUsd < BUDGET_USD.min || budgetUsd > BUDGET_USD.max) return null;
   return { hoursPerWeek, totalWeeks, budgetUsd };
 }
 

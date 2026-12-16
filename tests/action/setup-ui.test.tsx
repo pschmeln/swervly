@@ -64,7 +64,7 @@ describe("My plan setup screen", () => {
     expect(blocked).toContain("Using mathematics to solve problems.");
     expect(blocked).toContain("Reading, writing and math");
     for (const anchor of SKILL_RATING_ANCHORS) expect(blocked).toContain(anchor);
-    expect(blocked).toContain("sm:hidden");
+    expect(blocked).toContain("What the numbers mean"); // the five labels, shown once above the skills
     expect(blocked).toContain("min-w-0");
     expect(blocked).toContain('disabled=""');
 
