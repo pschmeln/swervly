@@ -13,15 +13,18 @@ import {
   type ChatMessage,
 } from "./caps";
 import { AiFailedError } from "./errors";
+import { openRouterKeyOrNull, pauseInfix, type AiRoute } from "./key";
 import type { ModelJob } from "./models";
-import { openRouterModel } from "./provider";
+import { isInfixLimitError, routeModel } from "./provider";
 import { startCall } from "./start";
 import { finishUsage, refundUsage, type UsageLease } from "./usage";
 
 /**
  * The only way the app calls a model (AGENTS.md rule 5, contract 1a). Before anything is sent:
- * key check, input budget, cap reservation (see start.ts). Every request goes to OpenRouter with
- * the job's [primary, fallback] list and zdr + data_collection "deny" (provider.ts).
+ * key check, input budget, cap reservation (see start.ts). Requests go to Infix first while
+ * INFIXSPEED_API_KEY is set, else to OpenRouter with the job's [primary, fallback] list and zdr +
+ * data_collection "deny" (provider.ts). When Infix refuses for its key, credit or rate limit, it is
+ * paused (key.ts); aiObject then retries once on OpenRouter.
  *
  * After the call:
  *   - answered: the reserved ai_usage row records the model that answered and the tokens;
@@ -60,6 +63,24 @@ function isTimeout(error: unknown): boolean {
   return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 }
 
+/**
+ * After an Infix call failed: pauses Infix when the failure was its key, credit or rate limit, and
+ * returns the OpenRouter route to retry on, or null (not an Infix call, a timeout, or no
+ * OpenRouter key). A timeout isn't retried, so one call never waits twice the timeout.
+ */
+function afterInfixFailure(route: AiRoute, error: unknown, lease: UsageLease): AiRoute | null {
+  if (route.provider !== "infix") return null;
+  if (isInfixLimitError(error)) {
+    pauseInfix();
+    reportCallFailure("ai_infix_paused", lease, error);
+  }
+  if (isTimeout(error)) return null;
+  const apiKey = openRouterKeyOrNull();
+  if (!apiKey) return null;
+  reportCallFailure("ai_infix_fallback", lease, error);
+  return { provider: "openrouter", apiKey };
+}
+
 export async function aiObject<T>(o: {
   feature: AiFeature;
   userId: string;
@@ -75,15 +96,16 @@ export async function aiObject<T>(o: {
   prompt: string;
   model?: ModelJob;
 }): Promise<T> {
-  const { apiKey, lease } = await startCall({
+  const { route, lease } = await startCall({
     feature: o.feature,
     userId: o.userId,
     scopeId: o.scopeId,
     checkInput: () => assertObjectInputFits(o.feature, o.system, o.prompt),
   });
-  try {
-    const result = await generateText({
-      model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
+  const job = jobFor(o.feature, o.model);
+  const send = (r: AiRoute) =>
+    generateText({
+      model: routeModel(r, job),
       system: o.system,
       prompt: o.prompt,
       output: Output.object({ schema: o.schema }),
@@ -91,6 +113,16 @@ export async function aiObject<T>(o: {
       maxRetries: MAX_RETRIES,
       timeout: OBJECT_TIMEOUT_MS,
     });
+  try {
+    let result: Awaited<ReturnType<typeof send>>;
+    try {
+      result = await send(route);
+    } catch (error) {
+      // One retry on OpenRouter when Infix failed; the same cap slot covers both attempts.
+      const retry = afterInfixFailure(route, error, lease);
+      if (!retry) throw error;
+      result = await send(retry);
+    }
     await finishUsage(lease, {
       model: result.response.modelId,
       tokensIn: result.usage.inputTokens ?? null,
@@ -139,7 +171,7 @@ export async function aiStream(o: {
   abortSignal?: AbortSignal;
 }): Promise<AiStreamResult> {
   let messages: ChatMessage[] = [];
-  const { apiKey, lease } = await startCall({
+  const { route, lease } = await startCall({
     feature: o.feature,
     userId: o.userId,
     scopeId: o.scopeId,
@@ -154,6 +186,12 @@ export async function aiStream(o: {
   const settle = async (outcome: { kind: "done"; model: string; tokensIn: number | null; tokensOut: number | null } | { kind: "failed"; error: unknown }) => {
     if (settled) return;
     settled = true;
+    // A stream isn't retried (part of it may already be on screen), but a refused Infix call pauses
+    // Infix so the next call goes to OpenRouter.
+    if (outcome.kind === "failed" && route.provider === "infix" && isInfixLimitError(outcome.error)) {
+      pauseInfix();
+      reportCallFailure("ai_infix_paused", lease, outcome.error);
+    }
     if (outcome.kind === "done") {
       await finishUsage(lease, { model: outcome.model, tokensIn: outcome.tokensIn, tokensOut: outcome.tokensOut });
     } else if (answered) {
@@ -182,7 +220,7 @@ export async function aiStream(o: {
 
   function startStream(): AiStreamResult {
     return streamText({
-      model: openRouterModel(apiKey, jobFor(o.feature, o.model)),
+      model: routeModel(route, jobFor(o.feature, o.model)),
       system: o.system,
       messages,
       tools: o.tools,
