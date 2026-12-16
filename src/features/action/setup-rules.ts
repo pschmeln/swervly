@@ -68,7 +68,8 @@ export const SetupRatingsInput = z
       .array(
         z
           .object({
-            skillId: z.string().trim().regex(/^onet:[0-9A-Za-z.]+$/),
+            // Direction skills ("sk:circuit-analysis") and older O*NET skills ("onet:2.A.1.e").
+            skillId: z.string().trim().regex(/^(sk:[a-z0-9-]+|onet:[0-9A-Za-z.]+)$/),
             rating: z.number().int().min(1).max(5),
           })
           .strict(),
