@@ -18,8 +18,13 @@ describe("Home next step (V1-08)", () => {
   it("sends a returning student with a plan back to it, naming the next open step", () => {
     const next = nextStep({ ...done, chosenTitle: null, plan: { goalTitle: "Electrical Engineers", nextTask: "Read two job posts" } });
     expect(next).toMatchObject({ key: "continue", title: "Keep going on Electrical Engineers", href: "/action" });
-    expect(next.body).toBe("Next up: Read two job posts");
-    expect(nextStep({ ...done, chosenTitle: null, plan: { goalTitle: "X", nextTask: null } }).body).toContain("Every step is done");
+    expect(next.body).toBe("Your next steps:");
+    expect(next.items).toEqual(["Read two job posts"]);
+    const three = nextStep({ ...done, chosenTitle: null, plan: { goalTitle: "X", nextTask: "A", nextTasks: ["A", "B", "C"] } });
+    expect(three.items).toEqual(["A", "B", "C"]);
+    const none = nextStep({ ...done, chosenTitle: null, plan: { goalTitle: "X", nextTask: null, nextTasks: [] } });
+    expect(none.body).toContain("steps are done");
+    expect(none.items).toBeUndefined();
   });
 
   it("never makes a co-op review the next step", () => {

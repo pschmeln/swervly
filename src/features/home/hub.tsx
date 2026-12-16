@@ -114,6 +114,15 @@ function NextStepCard({ next }: { next: NextStep }) {
         {next.title}
       </h2>
       <p className="mt-1 text-ink-2">{next.body}</p>
+      {next.items && next.items.length > 0 ? (
+        <ol className="mt-2 grid list-decimal gap-1 pl-5 text-ink">
+          {next.items.map((item, index) => (
+            <li key={`${index}-${item}`} className="break-words">
+              {item}
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <Button href={next.href} className="mt-4 w-full sm:w-auto">
         {next.cta}
       </Button>

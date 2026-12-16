@@ -345,10 +345,14 @@ describe("My plan setup", () => {
     const text = readFileSync("src/app/(app)/action/page.tsx", "utf8");
     expect(text).toContain("ActionDashboard");
     expect(text).toContain("<PlanSetup");
-    expect(text).toContain("setup?.available !== true || setup.hasActivePlan");
+    // The old dashboard is only the fallback when setup can't load (no 0016).
+    expect(text).toContain("const showDashboard = setup?.available !== true && weekly == null;");
     // Only an active skill project hides Generate; a legacy plan is archived on accept.
     expect(text).toContain("setup.finished && !setup.hasActiveProject && setup.draft");
     expect(text).not.toContain("!setup.hasActivePlan");
+    // Generate is the last section on the page.
+    expect(text.indexOf("<ProjectGenerate")).toBeGreaterThan(text.indexOf("<ActionDashboard"));
+    expect(text.indexOf("<ProjectGenerate")).toBeGreaterThan(text.indexOf("<ProjectFinish"));
   });
 
   it("keeps saved plans in the export when a 0016 table is missing", async () => {

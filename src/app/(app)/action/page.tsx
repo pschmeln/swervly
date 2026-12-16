@@ -36,24 +36,20 @@ export default async function ActionPage({
   const finish = source === "api" ? await loadProjectFinish(user.id) : null;
   const stepParam = Array.isArray(params.step) ? params.step[0] : params.step;
   const startStep: SetupStep | undefined = stepParam === "2" ? 2 : undefined;
-  // Hide the current plan only after setup loaded and this student has no active plan.
-  // A missing setup, including a missing 0016 column, keeps ActionDashboard on the page.
-  const showDashboard = (setup?.available !== true || setup.hasActivePlan) && weekly == null;
+  // The old dashboard (next three steps, steps, skill board) shows only when setup can't load,
+  // for example on a database without 0016. Otherwise My plan is setup, then the project.
+  const showDashboard = setup?.available !== true && weekly == null;
 
   return (
     <PageShell title="My plan" description="Confirm your direction, set a timeframe, rate your skills, and generate a project." width="wide">
       {setup ? <PlanSetup initial={setup} startStep={startStep} /> : null}
-      {/* A legacy active plan doesn't block a project: accepting one archives it. */}
-      {setup?.available && setup.finished && !setup.hasActiveProject && setup.draft ? (
-        <ProjectGenerate planId={setup.draft.id} directionTitle={setup.direction?.title ?? "Your direction"} />
-      ) : null}
       {weekly ? <WeeklyPlan initial={weekly} /> : null}
       {finish?.available ? <ProjectFinish initial={finish.state} /> : null}
-      {showDashboard ? (
-        <div className="grid gap-4">
-          {setup?.hasActivePlan ? <h2 className="text-lg font-semibold text-ink">Current plan</h2> : null}
-          <ActionDashboard source={source} initial={initial} pursuing={pursuing} />
-        </div>
+      {showDashboard ? <ActionDashboard source={source} initial={initial} pursuing={pursuing} /> : null}
+      {/* Last on the page, after everything it depends on. A legacy active plan doesn't hide it:
+          accepting a project archives that plan. */}
+      {setup?.available && setup.finished && !setup.hasActiveProject && setup.draft ? (
+        <ProjectGenerate planId={setup.draft.id} directionTitle={setup.direction?.title ?? "Your direction"} />
       ) : null}
     </PageShell>
   );

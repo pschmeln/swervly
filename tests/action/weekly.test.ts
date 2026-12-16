@@ -362,10 +362,10 @@ describe("Home next task", () => {
       ],
       new Date("2026-05-10T00:00:00.000Z"),
     );
-    expect(summary).toEqual({ goalTitle: "Campus build", nextTask: "Current task" });
+    expect(summary).toEqual({ goalTitle: "Campus build", nextTask: "Current task", nextTasks: ["Current task", "Later task"] });
     const step = nextStep({ onboarded: true, quizDone: true, chosenTitle: "Mechanical Engineers", plan: summary });
     expect(step.title).toBe("Keep going on Campus build");
-    expect(step.body).toBe("Next up: Current task");
+    expect(step.items).toEqual(["Current task", "Later task"]);
   });
 
   it("keeps the first unchecked task when a plan has no week numbers", () => {
@@ -378,7 +378,7 @@ describe("Home next task", () => {
         ],
         startedAt,
       ),
-    ).toEqual({ goalTitle: "Legacy", nextTask: "Open step" });
+    ).toEqual({ goalTitle: "Legacy", nextTask: "Open step", nextTasks: ["Open step"] });
   });
 });
 
