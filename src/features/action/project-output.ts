@@ -118,6 +118,36 @@ export function projectSchema(limits: ProjectLimits) {
     });
 }
 
+/**
+ * The structure only, for the model call (aiObject). The limits in projectSchema (one line,
+ * lengths, top-6 skills, exact week count, tenths) are checked after the answer arrives, so a near
+ * miss is sent back to the model with the reasons instead of failing the whole call.
+ */
+export function projectShapeSchema() {
+  const text = z.string();
+  return z.object({
+    target_skill_ids: z.array(z.object({ skill_id: text, reason: text })),
+    title: text,
+    summary: text,
+    why: text,
+    deliverable: text,
+    style_notes: z.object({ spec: text, plan: text, share: text, framing: text, pacing: text }),
+    materials: z.array(z.object({ item: text, cost: z.number() })),
+    safety_note: text,
+    weeks: z.array(z.object({ goal: text, tasks: z.array(z.object({ title: text, hours: z.number() })) })),
+  });
+}
+
+/** Every string with line breaks and repeated spaces collapsed, so "one line" never fails on a stray newline. */
+export function tidyProject(value: unknown): unknown {
+  if (typeof value === "string") return value.replace(/\s+/g, " ").trim();
+  if (Array.isArray(value)) return value.map(tidyProject);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, tidyProject(item)]));
+  }
+  return value;
+}
+
 /** Hours as tenths, or null when the value is not a positive tenth. */
 export function toTenths(value: number): number | null {
   if (!Number.isFinite(value) || value <= 0) return null;

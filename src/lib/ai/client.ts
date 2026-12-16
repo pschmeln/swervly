@@ -23,8 +23,8 @@ import { finishUsage, refundUsage, type UsageLease } from "./usage";
  * The only way the app calls a model (AGENTS.md rule 5, contract 1a). Before anything is sent:
  * key check, input budget, cap reservation (see start.ts). Requests go to Infix first while
  * INFIXSPEED_API_KEY is set, else to OpenRouter with the job's [primary, fallback] list and zdr +
- * data_collection "deny" (provider.ts). When Infix refuses for its key, credit or rate limit, it is
- * paused (key.ts); aiObject then retries once on OpenRouter.
+ * data_collection "deny" (provider.ts). When an Infix call fails, Infix is paused (key.ts) and
+ * aiObject retries once on OpenRouter.
  *
  * After the call:
  *   - answered: the reserved ai_usage row records the model that answered and the tokens;
@@ -54,9 +54,26 @@ function jobFor(feature: AiFeature, model: ModelJob | undefined): ModelJob {
 }
 
 /** Reports a failed call by code and user id only: never the prompt, the output or the error text. */
+/**
+ * A failure summary with no message text (it can quote prompts or student text): the error's
+ * name, its HTTP status, the finish reason, and the same for its cause. For example
+ * "AI_APICallError status=400" or "AI_NoObjectGeneratedError finish=length".
+ */
+export function failureSummary(error: unknown, depth = 0): string {
+  if (!error || typeof error !== "object") return typeof error;
+  const e = error as { name?: unknown; statusCode?: unknown; finishReason?: unknown; cause?: unknown; lastError?: unknown };
+  const parts = [typeof e.name === "string" && /^[A-Za-z_]+$/.test(e.name) ? e.name : "object"];
+  if (typeof e.statusCode === "number") parts.push(`status=${e.statusCode}`);
+  if (typeof e.finishReason === "string" && /^[a-z-]+$/.test(e.finishReason)) parts.push(`finish=${e.finishReason}`);
+  // RetryError keeps the provider's error in lastError.
+  const inner = e.lastError ?? e.cause;
+  if (depth < 2 && inner && typeof inner === "object") parts.push(`cause(${failureSummary(inner, depth + 1)})`);
+  return parts.join(" ");
+}
+
 function reportCallFailure(code: string, lease: UsageLease, error: unknown): void {
-  const name = error instanceof Error ? error.name : typeof error;
-  reportFailure(code, lease.userId, { error: new Error(`${code}:${name}`) });
+  const summary = failureSummary(error);
+  reportFailure(code, `${lease.userId} ${summary}`, { error: new Error(`${code}: ${summary}`) });
 }
 
 function isTimeout(error: unknown): boolean {
@@ -64,20 +81,18 @@ function isTimeout(error: unknown): boolean {
 }
 
 /**
- * After an Infix call failed: pauses Infix when the failure was its key, credit or rate limit, and
- * returns the OpenRouter route to retry on, or null (not an Infix call, a timeout, or no
- * OpenRouter key). A timeout isn't retried, so one call never waits twice the timeout.
+ * After an Infix call failed: pauses Infix (any failure, so the next call doesn't wait on it again;
+ * the code says whether it was a key, credit or rate limit), and returns the OpenRouter route to
+ * retry on, or null (not an Infix call, a timeout, or no OpenRouter key). A timeout isn't retried,
+ * so one call never waits twice the timeout.
  */
 function afterInfixFailure(route: AiRoute, error: unknown, lease: UsageLease): AiRoute | null {
   if (route.provider !== "infix") return null;
-  if (isInfixLimitError(error)) {
-    pauseInfix();
-    reportCallFailure("ai_infix_paused", lease, error);
-  }
+  pauseInfix();
+  reportCallFailure(isInfixLimitError(error) ? "ai_infix_paused" : "ai_infix_failed", lease, error);
   if (isTimeout(error)) return null;
   const apiKey = openRouterKeyOrNull();
   if (!apiKey) return null;
-  reportCallFailure("ai_infix_fallback", lease, error);
   return { provider: "openrouter", apiKey };
 }
 
@@ -188,9 +203,9 @@ export async function aiStream(o: {
     settled = true;
     // A stream isn't retried (part of it may already be on screen), but a refused Infix call pauses
     // Infix so the next call goes to OpenRouter.
-    if (outcome.kind === "failed" && route.provider === "infix" && isInfixLimitError(outcome.error)) {
+    if (outcome.kind === "failed" && route.provider === "infix") {
       pauseInfix();
-      reportCallFailure("ai_infix_paused", lease, outcome.error);
+      reportCallFailure(isInfixLimitError(outcome.error) ? "ai_infix_paused" : "ai_infix_failed", lease, outcome.error);
     }
     if (outcome.kind === "done") {
       await finishUsage(lease, { model: outcome.model, tokensIn: outcome.tokensIn, tokensOut: outcome.tokensOut });

@@ -12,7 +12,7 @@ import { AiUnavailableError } from "./errors";
  */
 export type AiRoute = { provider: "infix" | "openrouter"; apiKey: string };
 
-/** How long Infix is skipped after it refuses a call for its key, credit or rate limit. */
+/** How long Infix is skipped after a failed call (any failure; its free tokens may be used up). */
 export const INFIX_PAUSE_MS = 30 * 60_000;
 
 let infixPausedUntil = 0;

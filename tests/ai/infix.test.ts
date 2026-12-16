@@ -134,16 +134,18 @@ describe("infix-used-up-switches-to-openrouter", () => {
     expect(requests.map((r) => r.host)).toEqual(["openrouter"]);
   });
 
-  it("an Infix server error: retried on OpenRouter for this call, but Infix isn't paused", { timeout: 15_000 }, async () => {
-    infixRespond = () => new Response("upstream", { status: 500 });
+  it("an Infix server error: retried on OpenRouter, Infix paused, and the report names the status only", { timeout: 15_000 }, async () => {
+    infixRespond = () => new Response("upstream says: secret prompt text", { status: 500 });
     await expect(objectCall()).resolves.toEqual({ title: "ok" });
     expect(requests.at(-1)?.host).toBe("openrouter");
-    expect(mocks.reports.map((r) => r[0])).not.toContain("ai_infix_paused");
+    const report = mocks.reports.find((r) => r[0] === "ai_infix_failed");
+    expect(String(report?.[1])).toContain("status=500");
+    expect(JSON.stringify(mocks.reports)).not.toContain("secret prompt text");
 
     infixRespond = ok;
     requests = [];
     await objectCall();
-    expect(requests.map((r) => r.host)).toEqual(["infix"]);
+    expect(requests.map((r) => r.host)).toEqual(["openrouter"]);
   });
 
   it("Infix refuses and there is no OpenRouter key: AiFailedError, the slot is refunded", { timeout: 15_000 }, async () => {

@@ -216,6 +216,25 @@ describe("generateProject", () => {
     });
   });
 
+  it("sends the model the structure only, so a near miss is retried with reasons instead of failing", async () => {
+    const good = project("A small build.", 0);
+    const near = {
+      ...good,
+      title: "A title\nwith a line break",
+      target_skill_ids: [{ skill_id: "onet:not-in-top-6", reason: "Not allowed." }],
+    };
+    mocks.aiObject.mockResolvedValueOnce(near).mockResolvedValueOnce(good);
+    await expect(generateProject(brief(open))).resolves.toMatchObject({ title: good.title });
+    expect(mocks.aiObject).toHaveBeenCalledTimes(2);
+    // The schema given to aiObject accepts the near miss: aiObject would otherwise reject it as
+    // invalid output, and the student would see "The AI couldn't answer" with no retry.
+    const sent = mocks.aiObject.mock.calls[0]?.[0] as { schema: { safeParse: (value: unknown) => { success: boolean } } };
+    expect(sent.schema.safeParse(near).success).toBe(true);
+    const second = mocks.aiObject.mock.calls[1]?.[0] as { prompt: string };
+    expect(second.prompt).toMatch(/top 6/i);
+    expect(second.prompt).not.toMatch(/single line/i); // tidied, not sent back
+  });
+
   it("keeps two style outputs inside the checks and gives them different deliverables", async () => {
     mocks.aiObject.mockImplementation(async (input: { prompt: string }) => {
       const deliverable = input.prompt.includes("spec: open_ended")
