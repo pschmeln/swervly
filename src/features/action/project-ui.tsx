@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Card, ErrorNote, TextInput } from "@/components/ui";
 import type { GeneratedProject } from "@/features/action/project-output";
 import { ROUTES } from "@/lib/constants";
@@ -57,18 +57,26 @@ export function ProjectGenerate({ planId, directionTitle }: { planId: string; di
   const [tasks, setTasks] = useState<SavedTask[] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [working, setWorking] = useState<"generate" | "accept" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // `pending` only updates on the next render, so a fast double click could start two requests.
+  // The ref blocks the second one right away.
+  const busy = useRef(false);
 
-  async function run(task: () => Promise<void>) {
-    if (pending) return;
+  async function run(task: () => Promise<void>, kind?: "generate" | "accept") {
+    if (busy.current) return;
+    busy.current = true;
     setPending(true);
+    setWorking(kind ?? null);
     setError(null);
     try {
       await task();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong. Try again.");
     } finally {
+      busy.current = false;
       setPending(false);
+      setWorking(null);
     }
   }
 
@@ -193,10 +201,10 @@ export function ProjectGenerate({ planId, directionTitle }: { planId: string; di
                       throw new Error("Something went wrong. Try again.");
                     }
                     setTasks(data.tasks as SavedTask[]);
-                  })
+                  }, "accept")
                 }
               >
-                Accept project
+                {working === "accept" ? "Saving…" : "Accept project"}
               </Button>
             ) : null}
             <Button
@@ -209,13 +217,29 @@ export function ProjectGenerate({ planId, directionTitle }: { planId: string; di
                   const data = await postJson(ROUTES.actionProjectGenerate, { planId });
                   if (!isProject(data)) throw new Error("Something went wrong. Try again.");
                   setProject(data);
-                })
+                }, "generate")
               }
             >
-              {project ? "Regenerate" : "Generate a project"}
+              {working === "generate" ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+                  />
+                  Generating…
+                </>
+              ) : project ? (
+                "Regenerate"
+              ) : (
+                "Generate a project"
+              )}
             </Button>
           </div>
         )}
+
+        <p role="status" aria-live="polite" className="text-sm text-ink-2">
+          {working === "generate" ? "Writing your project. This can take up to a minute; keep this page open." : ""}
+        </p>
 
         {error ? <ErrorNote>{error}</ErrorNote> : null}
       </div>

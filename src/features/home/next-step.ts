@@ -12,10 +12,12 @@ export type NextStep = {
   body: string;
   cta: string;
   href: string;
+  /** The project's next open steps (up to three), shown as a list under the title. */
+  items?: string[];
 };
 
 /** What Home knows about the student's active plan (read from Action, never changed here). */
-export type PlanSummary = { goalTitle: string; nextTask: string | null };
+export type PlanSummary = { goalTitle: string; nextTask: string | null; nextTasks?: string[] };
 
 export type NextStepInput = {
   onboarded: boolean;
@@ -45,19 +47,21 @@ export function nextStep({ onboarded, quizDone, chosenTitle, plan }: NextStepInp
     };
   }
   if (plan) {
+    const items = plan.nextTasks ?? (plan.nextTask ? [plan.nextTask] : []);
     return {
       key: "continue",
       title: `Keep going on ${plan.goalTitle}`,
-      body: plan.nextTask ? `Next up: ${plan.nextTask}` : "Every step is done. Add your next few steps.",
+      body: items.length > 0 ? "Your next steps:" : "This week's steps are done. Check in on My plan.",
       cta: "Open my plan",
       href: ACTION_HREF,
+      ...(items.length > 0 ? { items } : {}),
     };
   }
   if (chosenTitle) {
     return {
       key: "plan",
       title: `Make a plan for ${chosenTitle}`,
-      body: "Turn your direction into a few small steps you can edit.",
+      body: "Rate your skills, set your time and budget, and get a project built for your direction.",
       cta: "Make my plan",
       href: ACTION_HREF,
     };

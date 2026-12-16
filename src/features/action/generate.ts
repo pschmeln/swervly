@@ -6,7 +6,15 @@ import { aiObject } from "@/lib/ai/client";
 import { AiCapError } from "@/lib/ai/errors";
 import { ApiError } from "@/lib/api";
 import { buildProjectPrompt, buildRetryPrompt, PROJECT_SYSTEM, type ProjectPromptInput } from "@/features/action/prompts/project";
-import { checkProject, formatIssues, projectSchema, type GeneratedProject, type ProjectLimits } from "@/features/action/project-output";
+import {
+  checkProject,
+  formatIssues,
+  projectSchema,
+  projectShapeSchema,
+  tidyProject,
+  type GeneratedProject,
+  type ProjectLimits,
+} from "@/features/action/project-output";
 
 export const TIMEFRAME_MESSAGE = "Couldn't fit a project in that timeframe. Try more weeks or hours.";
 export const PROJECT_CAP_MESSAGE = "You've used your project generations for this week. Try again later.";
@@ -32,15 +40,16 @@ export async function generateProject(brief: ProjectBrief): Promise<GeneratedPro
   let prompt = base;
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      // The model gets the structure only; the limits are checked here so a miss is retried with reasons.
       const raw = await aiObject({
         feature: "project_gen",
         userId: brief.userId,
         scopeId: brief.planId,
-        schema,
+        schema: projectShapeSchema(),
         system: PROJECT_SYSTEM,
         prompt,
       });
-      const parsed = schema.safeParse(raw);
+      const parsed = schema.safeParse(tidyProject(raw));
       const errors = parsed.success ? checkProject(parsed.data, limits) : formatIssues(parsed.error);
       if (parsed.success && errors.length === 0) return parsed.data;
       prompt = buildRetryPrompt(base, errors);

@@ -453,7 +453,11 @@ describe("no-text-in-telemetry", () => {
     expect(mocks.reports.length).toBeGreaterThanOrEqual(3);
     for (const [code, detail, context] of mocks.reports) {
       expect(typeof code).toBe("string");
-      expect(detail).toBe(USER);
+      // The user id, then only error names, HTTP status and finish reason: never message text.
+      expect(String(detail)).toMatch(
+        new RegExp(`^${USER}( [A-Za-z_]+( status=\\d+)?( finish=[a-z-]+)?( cause\\(.*\\))?)?$`),
+      );
+      expect(String(detail).replace(/cause\(|\)/g, " ")).toMatch(/^[\w\s=-]+$/);
       const error = (context as { error: Error }).error;
       const text = `${error.message} ${error.stack ?? ""} ${JSON.stringify(context)}`;
       expect(text).not.toContain(STUDENT_TEXT);

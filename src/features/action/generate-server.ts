@@ -2,7 +2,7 @@
  * Generate and accept a project for the signed-in student's own draft.
  * The user id comes from the session. A plan id in the body must be that loaded row.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { actionPlans, actionTasks, assessments, studentSkills, type ActionPlan } from "@/db/schema";
 import { OCCUPATION_SKILLS, SKILLS } from "@/content/occupation-skills";
@@ -16,7 +16,7 @@ import { occupationIdForDirection } from "@/features/action/setup";
 import { ratingValue, skillsComplete, wholeNumber, type SkillRatingValue } from "@/features/action/setup-rules";
 import { styleProfile } from "@/features/action/style";
 import { ApiError } from "@/lib/api";
-import { isUndefinedTable } from "@/lib/db-errors";
+import { isUndefinedTable, isUniqueViolation } from "@/lib/db-errors";
 import { scoresFromStored, type TraitScores } from "@/features/profile/scoring";
 
 export type AcceptedTask = {
@@ -218,10 +218,11 @@ export async function acceptOwnedProject(
     }),
   );
 
+  // Never this plan: a second, overlapping accept must not archive the project the first one activated.
   const archive = db
     .update(actionPlans)
     .set({ status: "archived", updatedAt: now })
-    .where(and(eq(actionPlans.userId, user.id), eq(actionPlans.status, "active")));
+    .where(and(eq(actionPlans.userId, user.id), eq(actionPlans.status, "active"), ne(actionPlans.id, plan.id)));
   const activate = db
     .update(actionPlans)
     .set({
@@ -245,6 +246,11 @@ export async function acceptOwnedProject(
   try {
     await db.batch([archive, activate, ...rows.map((row) => db.insert(actionTasks).values(row))] as never);
   } catch (error) {
+    // Two overlapping accepts both loaded the draft: the second one's task keys collide and its whole
+    // batch rolls back, so the first accept stands.
+    if (isUniqueViolation(error, "action_tasks_plan_origin_key_uq")) {
+      throw new ApiError(409, "already_accepted", "This project is already saved. Refresh the page to see it.");
+    }
     unavailable(error);
   }
   return { planId: plan.id, title: project.title, tasks };

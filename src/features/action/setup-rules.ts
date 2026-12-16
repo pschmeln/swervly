@@ -9,11 +9,12 @@ export const SKILL_RATING_ANCHORS = [
   "Could teach it",
 ] as const;
 
-export const BUDGET_PRESETS = [0, 25, 50, 100] as const;
+export const BUDGET_PRESETS = [0, 25, 50, 100, 250, 500] as const;
 
 export const HOURS_PER_WEEK = { min: 1, max: 20 } as const;
 export const TOTAL_WEEKS = { min: 2, max: 16 } as const;
-export const BUDGET_USD = { min: 0, max: 300 } as const;
+/** Up to $500 since 0017 (Dec 15, 2026). */
+export const BUDGET_USD = { min: 0, max: 500 } as const;
 
 export type SkillRatingValue = 1 | 2 | 3 | 4 | 5;
 export type SetupStep = 1 | 2 | 3;

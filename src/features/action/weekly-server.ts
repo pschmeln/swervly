@@ -45,7 +45,8 @@ import {
 } from "@/features/action/weekly-types";
 import { ApiError } from "@/lib/api";
 import { aiStream } from "@/lib/ai/client";
-import { AiCapError } from "@/lib/ai/errors";
+import { AiCapError, AiFailedError } from "@/lib/ai/errors";
+import { BUDGET_USD } from "@/features/action/setup-rules";
 import { isUndefinedTable } from "@/lib/db-errors";
 import { errorChain } from "@/lib/failure-chain";
 import { wrapAsData } from "@/lib/ai/prompt";
@@ -145,7 +146,7 @@ function limitsOf(plan: ActionPlan): { hoursPerWeek: number; totalWeeks: number;
   const totalWeeks = plan.totalWeeks;
   const budgetUsd = plan.budgetUsd;
   if (hoursPerWeek == null || totalWeeks == null || budgetUsd == null) return null;
-  if (hoursPerWeek < 1 || hoursPerWeek > 20 || totalWeeks < 2 || totalWeeks > 16 || budgetUsd < 0 || budgetUsd > 300) return null;
+  if (hoursPerWeek < 1 || hoursPerWeek > 20 || totalWeeks < 2 || totalWeeks > 16 || budgetUsd < BUDGET_USD.min || budgetUsd > BUDGET_USD.max) return null;
   return { hoursPerWeek, totalWeeks, budgetUsd };
 }
 
@@ -462,31 +463,40 @@ export async function streamProjectChat(userId: string, input: ChatInput, abortS
     if (error instanceof AiCapError) throw new ApiError(429, "ai_cap_reached", CHAT_CAP_MESSAGE);
     throw error;
   }
+  // Wait for the whole answer before saving anything: a failed or empty reply saves neither message,
+  // so the student's question never sits in the history without an answer.
+  let text: string;
+  try {
+    text = (await result.text).trim().slice(0, 8000);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new AiFailedError();
+  }
+  if (!text) throw new AiFailedError();
   const createdAt = now;
   try {
-    await db.insert(projectChatMessages).values({
-      id: crypto.randomUUID(),
-      planId: plan.id,
-      userId,
-      role: "user",
-      content: input.content,
-      createdAt,
-    });
-    const text = (await result.text).trim().slice(0, 8000);
-    if (text) {
-      await db.insert(projectChatMessages).values({
+    await db.batch([
+      db.insert(projectChatMessages).values({
+        id: crypto.randomUUID(),
+        planId: plan.id,
+        userId,
+        role: "user",
+        content: input.content,
+        createdAt,
+      }),
+      db.insert(projectChatMessages).values({
         id: crypto.randomUUID(),
         planId: plan.id,
         userId,
         role: "assistant",
         content: text,
         createdAt: new Date(createdAt.getTime() + 1),
-      });
-    }
-    return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });
+      }),
+    ]);
   } catch (error) {
     failUnavailable(error);
   }
+  return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 
 function doneHoursExceed(tasks: readonly MergeTask[], hoursPerWeek: number): boolean {

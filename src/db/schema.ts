@@ -557,7 +557,7 @@ export const actionPlans = pgTable("action_plans", {
   ),
   check("action_plans_hours_per_week", sql`${t.hoursPerWeek} is null or (${t.hoursPerWeek} between 1 and 20)`),
   check("action_plans_total_weeks", sql`${t.totalWeeks} is null or (${t.totalWeeks} between 2 and 16)`),
-  check("action_plans_budget_usd", sql`${t.budgetUsd} is null or (${t.budgetUsd} between 0 and 300)`),
+  check("action_plans_budget_usd", sql`${t.budgetUsd} is null or (${t.budgetUsd} between 0 and 500)`),
   check("action_plans_adjustment_count", sql`${t.adjustmentCount} >= 0`),
 ]);
 

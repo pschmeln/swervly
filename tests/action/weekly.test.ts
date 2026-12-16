@@ -362,10 +362,10 @@ describe("Home next task", () => {
       ],
       new Date("2026-05-10T00:00:00.000Z"),
     );
-    expect(summary).toEqual({ goalTitle: "Campus build", nextTask: "Current task" });
+    expect(summary).toEqual({ goalTitle: "Campus build", nextTask: "Current task", nextTasks: ["Current task", "Later task"] });
     const step = nextStep({ onboarded: true, quizDone: true, chosenTitle: "Mechanical Engineers", plan: summary });
     expect(step.title).toBe("Keep going on Campus build");
-    expect(step.body).toBe("Next up: Current task");
+    expect(step.items).toEqual(["Current task", "Later task"]);
   });
 
   it("keeps the first unchecked task when a plan has no week numbers", () => {
@@ -378,7 +378,7 @@ describe("Home next task", () => {
         ],
         startedAt,
       ),
-    ).toEqual({ goalTitle: "Legacy", nextTask: "Open step" });
+    ).toEqual({ goalTitle: "Legacy", nextTask: "Open step", nextTasks: ["Open step"] });
   });
 });
 
@@ -448,6 +448,19 @@ describe("weekly routes", () => {
     const saved = memoryRows("project_chat_messages");
     expect(saved.map((row) => row.role)).toEqual(["user", "assistant"]);
     expect(saved.every((row) => row.userId === USER_B && row.planId === PLAN_B)).toBe(true);
+  });
+
+  it("saves neither message when the helper's answer fails or is empty", async () => {
+    mocks.aiStream.mockResolvedValue({ text: Promise.reject(new Error("provider refused")) });
+    const failed = await call(chatPost, { planId: PLAN_B, content: "What should I do next?" }).response;
+    expect(failed.status).toBe(502);
+    expect(((await failed.json()) as { error: { code: string } }).error.code).toBe("ai_failed");
+    expect(memoryRows("project_chat_messages")).toEqual([]);
+
+    mocks.aiStream.mockResolvedValue({ text: Promise.resolve("   ") });
+    const empty = await call(chatPost, { planId: PLAN_B, content: "Still there?" }).response;
+    expect(empty.status).toBe(502);
+    expect(memoryRows("project_chat_messages")).toEqual([]);
   });
 
   it("shows a friendly limit message when the helper cap is reached", async () => {

@@ -162,14 +162,21 @@ export function homePlanSummary(
   plan: HomePlanFields,
   tasks: readonly HomeTaskFields[],
   now: Date,
-): { goalTitle: string; nextTask: string | null } {
+): { goalTitle: string; nextTask: string | null; nextTasks: string[] } {
   const ordered = [...tasks].sort((left, right) => left.sortOrder - right.sortOrder || left.title.localeCompare(right.title));
   const weeked = ordered.filter((task): task is HomeTaskFields & { weekNumber: number } => task.weekNumber != null);
   if (weeked.length === 0) {
-    return { goalTitle: plan.goalTitle, nextTask: ordered.find((task) => task.status !== "done")?.title ?? null };
+    const open = ordered.filter((task) => task.status !== "done").map((task) => task.title);
+    return { goalTitle: plan.goalTitle, nextTask: open[0] ?? null, nextTasks: open.slice(0, 3) };
   }
   const span = plan.totalWeeks ?? Math.max(...weeked.map((task) => task.weekNumber));
   const current = currentWeekNumber(plan.startedAt, span, now);
   const next = weeked.find((task) => task.weekNumber === current && task.status !== "done");
-  return { goalTitle: plan.goalTitle, nextTask: next?.title ?? null };
+  // Up to three open steps: this week's first, then the weeks after it.
+  const upcoming = weeked
+    .filter((task) => task.weekNumber >= current && task.status !== "done")
+    .sort((left, right) => left.weekNumber - right.weekNumber || left.sortOrder - right.sortOrder)
+    .slice(0, 3)
+    .map((task) => task.title);
+  return { goalTitle: plan.goalTitle, nextTask: next?.title ?? null, nextTasks: upcoming };
 }

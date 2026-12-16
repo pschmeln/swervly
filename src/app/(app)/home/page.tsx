@@ -58,7 +58,8 @@ export default async function HomePage() {
 async function loadPlanSummary(userId: string): Promise<PlanSummary | null> {
   try {
     const bundle = await getActivePlan(userId);
-    if (!bundle) return null;
+    // Only a generated project has real next steps; an old-style plan sends the student to My plan.
+    if (!bundle || bundle.plan.kind !== "skill_project") return null;
     return homePlanSummary(bundle.plan, bundle.tasks, new Date());
   } catch {
     return null;

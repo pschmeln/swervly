@@ -169,11 +169,13 @@ type LikertScaleProps = {
   value: number | null;
   onChange: (value: number) => void;
   labels: readonly string[];
+  /** Hide the words under the numbers (the page shows them once for many scales). Screen readers still get each label. */
+  compact?: boolean;
 };
 
 const LIKERT_SCORES = [1, 2, 3, 4, 5] as const;
 
-export function LikertScale({ name, value, onChange, labels }: LikertScaleProps) {
+export function LikertScale({ name, value, onChange, labels, compact = false }: LikertScaleProps) {
   return (
     <div role="radiogroup" className="flex items-start justify-between gap-1">
       {LIKERT_SCORES.map((score) => {
@@ -198,16 +200,18 @@ export function LikertScale({ name, value, onChange, labels }: LikertScaleProps)
               <span className="sr-only">{label}</span>
               <span aria-hidden="true">{score}</span>
             </label>
-            <span
-              aria-hidden="true"
-              className={
-                end
-                  ? "text-center text-xs leading-snug text-ink-2"
-                  : "hidden text-center text-xs leading-snug text-ink-2 sm:block"
-              }
-            >
-              {label}
-            </span>
+            {compact ? null : (
+              <span
+                aria-hidden="true"
+                className={
+                  end
+                    ? "text-center text-xs leading-snug text-ink-2"
+                    : "hidden text-center text-xs leading-snug text-ink-2 sm:block"
+                }
+              >
+                {label}
+              </span>
+            )}
           </div>
         );
       })}
