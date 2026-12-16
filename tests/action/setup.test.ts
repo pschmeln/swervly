@@ -177,6 +177,22 @@ describe("My plan setup", () => {
     expect(await loadPlanSetup(USER_B)).toMatchObject({ hasActivePlan: false, hasActiveProject: false });
   });
 
+  it("the ratings route accepts direction skill ids (sk:…) and saves them", async () => {
+    await saveSetupDirection(USER_B);
+    await saveSetupTimeframe(USER_B, { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 50 });
+    const skills = skillsForDirection(MECH);
+    const response = await call(postRatings, "POST", {
+      ratings: skills.map((skill) => ({ skillId: skill.skillId, rating: 3 })),
+      finish: true,
+    });
+    expect(response.status).toBe(200);
+    expect(skills[0]!.skillId).toMatch(/^sk:/);
+    const saved = memoryRows("student_skills").filter((row) => row.userId === USER_B);
+    expect(saved.map((row) => row.skillId).sort()).toEqual(skills.map((skill) => skill.skillId).sort());
+    const bad = await call(postRatings, "POST", { ratings: [{ skillId: "sk:Not Valid", rating: 3 }] });
+    expect(bad.status).toBe(400);
+  });
+
   it("accepts a budget up to $500 and refuses $501", async () => {
     await saveSetupDirection(USER_B);
     const ok500 = await call(postTimeframe, "POST", { hoursPerWeek: 6, totalWeeks: 8, budgetUsd: 500 });
