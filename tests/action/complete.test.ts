@@ -57,6 +57,7 @@ const { finishProject, generateResumeBullets, loadProjectFinish, startNextProjec
   "@/features/action/complete-server"
 );
 const { saveSetupRatings } = await import("@/features/action/setup-server");
+const { skillsForDirection } = await import("@/features/action/setup");
 const { feedbackCsv, listFounderFeedback } = await import("@/features/action/founder-feedback");
 const { exportActionData } = await import("@/features/action/server");
 const { POST: finishPost } = await import("@/app/api/action/project/complete/route");
@@ -446,9 +447,11 @@ describe("finish, bullets, and feedback", () => {
       expect(loaded.state.past[0]?.bullets[0]).toContain("Shaped the jig");
     }
 
-    const setup = await saveSetupRatings(USER_B, { ratings: [{ skillId: DESIGN, rating: 4 }] });
+    // The next project's setup rates the direction list (src/content/direction-skills.ts).
+    const directionSkill = skillsForDirection(MECH)[0]!.skillId;
+    const setup = await saveSetupRatings(USER_B, { ratings: [{ skillId: directionSkill, rating: 4 }] });
     expect(setup.draft).toMatchObject({ hoursPerWeek: 4, totalWeeks: 2, budgetUsd: 25 });
-    expect(memoryRows("student_skills").find((row) => row.userId === USER_B && row.skillId === DESIGN)).toMatchObject({
+    expect(memoryRows("student_skills").find((row) => row.userId === USER_B && row.skillId === directionSkill)).toMatchObject({
       rating: 4,
       source: "self",
     });

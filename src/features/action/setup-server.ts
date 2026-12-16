@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { actionPlans, actionSkills, studentSkills, type ActionPlan } from "@/db/schema";
 import { isMissingActionRelation, isMissingOptionalActionTable, isUniqueViolation } from "@/features/action/db-errors";
 import { loadChosenDirection } from "@/features/direction/chosen";
-import { occupationIdForDirection, skillRecord, skillsForOccupation } from "@/features/action/setup";
+import { occupationIdForDirection, skillRecord, skillsForDirection } from "@/features/action/setup";
 import {
   ratingValue,
   setupResume,
@@ -155,8 +155,7 @@ export async function loadPlanSetup(userId: string): Promise<PlanSetupView> {
     if (!setupUnavailable(error)) throw error;
   }
 
-  const occupationId = chosen ? occupationIdForDirection(chosen.nodeId) : null;
-  const skills = applyRatings(skillsForOccupation(occupationId), saved);
+  const skills = applyRatings(skillsForDirection(chosen?.nodeId), saved);
   const resume = setupResume({
     hasDirection: chosen != null,
     draftGoalNodeId: draft?.goalNodeId ?? null,
@@ -266,8 +265,8 @@ async function ensureCatalog(skillIds: readonly string[]): Promise<void> {
         name: record.name,
         family: record.family,
         description: record.description,
-        source: "onet",
-        onetElementId: skillId.slice("onet:".length),
+        source: record.source,
+        onetElementId: record.onetElementId,
         active: true,
         createdAt: now,
         updatedAt: now,
@@ -284,7 +283,7 @@ export async function saveSetupRatings(userId: string, input: SetupRatingsInput)
   if (!userId) throw new Error("missing_user_id");
   const chosen = await loadChosenDirection(userId);
   if (!chosen) throw new ApiError(400, "no_direction", "Pick a direction first.");
-  const defined = skillsForOccupation(occupationIdForDirection(chosen.nodeId));
+  const defined = skillsForDirection(chosen.nodeId);
   const allowed = new Set(defined.map((skill) => skill.skillId));
   const incoming = new Map<string, SkillRatingValue>();
   for (const item of input.ratings) {

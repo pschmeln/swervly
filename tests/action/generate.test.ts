@@ -36,6 +36,7 @@ vi.mock("@/lib/ai/client", () => ({
 const { PROJECT_CAP_MESSAGE, TIMEFRAME_MESSAGE, generateProject } = await import("@/features/action/generate");
 const { getActivePlan, deleteTask, updateTask, exportActionData } = await import("@/features/action/server");
 const { POST: generatePost } = await import("@/app/api/action/project/generate/route");
+const { directionSkillLinks } = await import("@/features/action/setup");
 const { POST: acceptPost } = await import("@/app/api/action/project/accept/route");
 const { db, memoryRows, resetMemory, seedMemory } = await import("../review/memory-db");
 
@@ -131,7 +132,7 @@ function planRow(id: string, userId: string) {
 }
 
 function ratingsFor(userId: string) {
-  return (OCCUPATION_SKILLS[MECH] ?? []).map((link) => ({
+  return (directionSkillLinks(MECH)).map((link) => ({
     userId,
     skillId: link.skillId,
     rating: 2,
@@ -285,7 +286,7 @@ describe("owned project routes", () => {
   it("passes the loaded plan id as scopeId and accept lets the student rename or delete a task", async () => {
     const ratingMap: Record<string, SkillRatingValue> = {};
     for (const row of ratingsFor(USER_B)) ratingMap[row.skillId] = 2;
-    const skillId = topGaps(OCCUPATION_SKILLS[MECH] ?? [], ratingMap)[0]?.skillId;
+    const skillId = topGaps(directionSkillLinks(MECH), ratingMap)[0]?.skillId;
     expect(skillId).toBeTruthy();
     const generated = project("A measured campus build.", 0, skillId);
     mocks.aiObject.mockResolvedValue(generated);
@@ -316,7 +317,7 @@ describe("owned project routes", () => {
   it("a second, overlapping accept gets 409 instead of a 500, and the first project stays", async () => {
     const ratingMap: Record<string, SkillRatingValue> = {};
     for (const row of ratingsFor(USER_B)) ratingMap[row.skillId] = 2;
-    const skillId = topGaps(OCCUPATION_SKILLS[MECH] ?? [], ratingMap)[0]?.skillId;
+    const skillId = topGaps(directionSkillLinks(MECH), ratingMap)[0]?.skillId;
     const generated = project("A measured campus build.", 0, skillId);
     // The database rolls the colliding batch back; here the batch only reports the collision.
     const collision = Object.assign(new Error("duplicate key value violates unique constraint"), {
