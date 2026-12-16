@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 const { exportActionData } = await import("@/features/action/server");
-const { occupationIdForDirection, skillsForDirection, skillSpecializationFor } = await import("@/features/action/setup");
+const { occupationIdForDirection, skillsForDirection } = await import("@/features/action/setup");
 const { loadPlanSetup, saveSetupDirection, saveSetupRatings, saveSetupTimeframe } = await import(
   "@/features/action/setup-server"
 );

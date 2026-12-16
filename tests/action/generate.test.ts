@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROJECT_EXAMPLES } from "@/content/project-examples";
-import { OCCUPATION_SKILLS, SKILLS } from "@/content/occupation-skills";
+import { SKILLS } from "@/content/occupation-skills";
 import { topGaps, type SkillRatingValue } from "@/features/action/gaps";
 import { buildProjectPrompt, PROJECT_SYSTEM } from "@/features/action/prompts/project";
 import { checkProject, type GeneratedProject } from "@/features/action/project-output";
