@@ -5,14 +5,14 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { actionPlans, actionTasks, assessments, studentSkills, type ActionPlan } from "@/db/schema";
-import { OCCUPATION_SKILLS, SKILLS } from "@/content/occupation-skills";
+import { DIRECTION_SKILL_CATALOG } from "@/content/direction-skills";
 import { isMissingActionRelation, isMissingOptionalActionTable } from "@/features/action/db-errors";
 import { generateProject, type ProjectBrief } from "@/features/action/generate";
 import { ALL_TARGETS_MET_MESSAGE, topGaps } from "@/features/action/gaps";
 import { checkProject, projectSchema, type GeneratedProject, type ProjectLimits } from "@/features/action/project-output";
 import { PROMPT_VERSION } from "@/features/action/prompts/project";
 import { isMissingSetupColumn } from "@/features/action/setup-server";
-import { occupationIdForDirection } from "@/features/action/setup";
+import { directionSkillLinks } from "@/features/action/setup";
 import { ratingValue, skillsComplete, wholeNumber, type SkillRatingValue } from "@/features/action/setup-rules";
 import { styleProfile } from "@/features/action/style";
 import { ApiError } from "@/lib/api";
@@ -97,12 +97,6 @@ function limitsFor(brief: ProjectBrief): ProjectLimits {
   };
 }
 
-function occupationOf(plan: ActionPlan): string | null {
-  if (plan.occupationId && OCCUPATION_SKILLS[plan.occupationId]) return plan.occupationId;
-  const derived = occupationIdForDirection(plan.goalNodeId);
-  return derived && OCCUPATION_SKILLS[derived] ? derived : null;
-}
-
 async function briefFor(user: { id: string; year: number | null }, plan: ActionPlan): Promise<ProjectBrief> {
   const hoursPerWeek = wholeNumber(plan.hoursPerWeek);
   const totalWeeks = wholeNumber(plan.totalWeeks);
@@ -110,11 +104,10 @@ async function briefFor(user: { id: string; year: number | null }, plan: ActionP
   if (hoursPerWeek == null || totalWeeks == null || budgetUsd == null) {
     throw new ApiError(400, "setup_incomplete", "Save a timeframe before you generate a project.");
   }
-  const occupationId = occupationOf(plan);
-  if (!occupationId) throw new ApiError(400, "no_direction", "Pick a direction first.");
-  const links = OCCUPATION_SKILLS[occupationId] ?? [];
-  const defined = links.flatMap((link) => {
-    const skill = SKILLS[link.skillId];
+  // The chosen career's direction skills (src/content/direction-skills.ts), not the O*NET list.
+  if (!plan.goalNodeId) throw new ApiError(400, "no_direction", "Pick a direction first.");
+  const defined = directionSkillLinks(plan.goalNodeId).flatMap((link) => {
+    const skill = DIRECTION_SKILL_CATALOG[link.skillId];
     if (!skill) return [];
     return [{ ...link, name: skill.name, family: skill.family }];
   });
@@ -131,8 +124,10 @@ async function briefFor(user: { id: string; year: number | null }, plan: ActionP
 
   const byId = new Map(defined.map((skill) => [skill.skillId, skill]));
   const ratingRecord: Record<string, number> = {};
-  for (const [skillId, rating] of saved) {
-    if (rating) ratingRecord[skillId] = rating;
+  // Only this direction's ratings: older O*NET ratings shouldn't steer the style profile.
+  for (const skill of defined) {
+    const rating = saved.get(skill.skillId);
+    if (rating) ratingRecord[skill.skillId] = rating;
   }
   const profile = styleProfile(await loadScores(user.id), ratingRecord);
   return {
@@ -158,8 +153,7 @@ async function briefFor(user: { id: string; year: number | null }, plan: ActionP
     }),
     profile,
     strongSkills: profile.strongSkillIds.flatMap((skillId) => {
-      const skill = SKILLS[skillId];
-      return [{ skillId, name: skill?.name ?? skillId }];
+      return [{ skillId, name: DIRECTION_SKILL_CATALOG[skillId]?.name ?? skillId }];
     }),
   };
 }

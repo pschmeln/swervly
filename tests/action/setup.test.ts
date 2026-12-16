@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 const { exportActionData } = await import("@/features/action/server");
-const { occupationIdForDirection } = await import("@/features/action/setup");
+const { occupationIdForDirection, skillsForDirection } = await import("@/features/action/setup");
 const { loadPlanSetup, saveSetupDirection, saveSetupRatings, saveSetupTimeframe } = await import(
   "@/features/action/setup-server"
 );
@@ -37,6 +37,8 @@ const MECH = "occ:onet:17-2141.00";
 const SPEC = "spec:test-validation";
 const PLAN_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const ACTIVE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+/** A skill on the Mechanical Engineers direction list that USER_A has rated (never shown to USER_B). */
+const SHARED_SKILL = skillsForDirection(MECH)[0]!.skillId;
 
 function call(
   handler: (req: Request, ctx: { params: Promise<Record<string, string | string[]>> }) => Promise<Response>,
@@ -94,7 +96,7 @@ describe("My plan setup", () => {
     pursuing(USER_A, MECH);
     pursuing(USER_B, MECH);
     seedMemory("student_skills", [
-      { userId: USER_A, skillId: "onet:2.A.1.e", rating: 2, source: "project", updatedAt: new Date("2026-04-01T00:00:00.000Z") },
+      { userId: USER_A, skillId: SHARED_SKILL, rating: 2, source: "project", updatedAt: new Date("2026-04-01T00:00:00.000Z") },
     ]);
     seedMemory("action_plans", [
       {
@@ -124,7 +126,7 @@ describe("My plan setup", () => {
       },
     ]);
     seedMemory("action_skills", [
-      { id: "onet:2.A.1.e", name: "Keep this name", family: "Math", description: "kept", source: "onet" },
+      { id: SHARED_SKILL, name: "Keep this name", family: "Math", description: "kept", source: "onet" },
     ]);
   });
 
@@ -214,10 +216,10 @@ describe("My plan setup", () => {
     expect(JSON.stringify(exported.studentSkills)).not.toContain(USER_A);
 
     const other = await exportActionData(USER_A);
-    expect(other.studentSkills.map((row) => row.skillId)).toEqual(["onet:2.A.1.e"]);
+    expect(other.studentSkills.map((row) => row.skillId)).toEqual([SHARED_SKILL]);
     expect(other.studentSkills[0]).toMatchObject({ userId: USER_A, rating: 2, source: "project" });
     expect(other.plans.map((row) => row.goalTitle)).toEqual(["secret-plan-a"]);
-    expect(memoryRows("action_skills").find((row) => row.id === "onet:2.A.1.e")?.name).toBe("Keep this name");
+    expect(memoryRows("action_skills").find((row) => row.id === SHARED_SKILL)?.name).toBe("Keep this name");
   });
 
   it("does not return the other student's setup from the route", async () => {
@@ -227,7 +229,7 @@ describe("My plan setup", () => {
     expect(body.data.direction.title).toBe(chosenDirectionView(MECH)?.title);
     expect(JSON.stringify(body)).not.toContain("secret-plan-a");
     expect(JSON.stringify(body)).not.toContain(USER_A);
-    expect(body.data.skills.find((skill: { skillId: string }) => skill.skillId === "onet:2.A.1.e").rating).toBeNull();
+    expect(body.data.skills.find((skill: { skillId: string }) => skill.skillId === SHARED_SKILL).rating).toBeNull();
   });
 
   it("rejects a user id in the body and an unknown skill", async () => {
@@ -244,7 +246,7 @@ describe("My plan setup", () => {
 
     await saveSetupDirection(USER_B);
     const ratings = await call(postRatings, "POST", {
-      ratings: [{ skillId: "onet:2.A.1.e", rating: 1 }],
+      ratings: [{ skillId: SHARED_SKILL, rating: 1 }],
       finish: true,
       userId: USER_A,
     });

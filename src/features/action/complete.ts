@@ -3,7 +3,6 @@
  * A skill rating moves up by one and stops at that skill's target level.
  */
 import { z } from "zod";
-import { OCCUPATION_SKILLS } from "@/content/occupation-skills";
 import { ACTION_HREF } from "@/features/action-ui/paths";
 
 export const RESUME_CAP_MESSAGE =
@@ -138,12 +137,6 @@ export function stripNumbersNotInAnswers(bullet: string, answers: string): strin
 
 export function stripBulletNumbers(bullets: readonly string[], answers: string): string[] {
   return bullets.map((bullet) => stripNumbersNotInAnswers(bullet, answers));
-}
-
-export function skillTargetLevel(occupationId: string | null, skillId: string): number {
-  if (!occupationId) return 5;
-  const link = OCCUPATION_SKILLS[occupationId]?.find((item) => item.skillId === skillId);
-  return link?.targetLevel ?? 5;
 }
 
 /** One step up, never past the target, and never lower than the rating the student already has. */

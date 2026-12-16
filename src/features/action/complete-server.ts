@@ -11,7 +11,6 @@ import {
   NEXT_PROJECT_HREF,
   raisedSkillRating,
   RESUME_CAP_MESSAGE,
-  skillTargetLevel,
   stripBulletNumbers,
   type ActiveFinish,
   type CompletionAnswers,
@@ -22,10 +21,10 @@ import {
   type ServiceFeedbackInput,
 } from "@/features/action/complete";
 import { writeResumeBullets } from "@/features/action/resume";
-import { skillRecord, occupationIdForDirection } from "@/features/action/setup";
+import { OCCUPATION_SKILLS } from "@/content/occupation-skills";
+import { directionSkillLinks, skillRecord, occupationIdForDirection } from "@/features/action/setup";
 import { isMissingSetupColumn } from "@/features/action/setup-server";
 import { ratingValue, wholeNumber } from "@/features/action/setup-rules";
-import { SKILLS } from "@/content/occupation-skills";
 import { loadChosenDirection } from "@/features/direction/chosen";
 import { ApiError } from "@/lib/api";
 import { AiCapError } from "@/lib/ai/errors";
@@ -90,8 +89,17 @@ function iso(value: Date | null): string | null {
   return value.toISOString();
 }
 
+/** The target level for a skill: the chosen career's direction list, else the older O*NET list, else 5. */
+export function skillTargetLevel(goalNodeId: string | null, occupationId: string | null, skillId: string): number {
+  const direction = directionSkillLinks(goalNodeId).find((item) => item.skillId === skillId);
+  if (direction) return direction.targetLevel;
+  if (!occupationId) return 5;
+  const link = OCCUPATION_SKILLS[occupationId]?.find((item) => item.skillId === skillId);
+  return link?.targetLevel ?? 5;
+}
+
 function skillNames(ids: readonly string[]): string[] {
-  return ids.map((skillId) => SKILLS[skillId]?.name ?? skillId);
+  return ids.map((skillId) => skillRecord(skillId)?.name ?? skillId);
 }
 
 function targetIds(value: unknown): string[] {
@@ -201,8 +209,8 @@ async function ensureCatalog(skillIds: readonly string[]): Promise<void> {
         name: record.name,
         family: record.family,
         description: record.description,
-        source: "onet",
-        onetElementId: skillId.startsWith("onet:") ? skillId.slice("onet:".length) : null,
+        source: record.source,
+        onetElementId: record.onetElementId,
         active: true,
         createdAt: now,
         updatedAt: now,
@@ -224,7 +232,7 @@ async function raiseTargets(userId: string, plan: FinishRow, now: Date): Promise
   const current = new Map(saved.map((row) => [row.skillId, ratingValue(row.rating)]));
   await ensureCatalog(ids);
   return ids.map((skillId) => {
-    const rating = raisedSkillRating(current.get(skillId) ?? null, skillTargetLevel(plan.occupationId, skillId));
+    const rating = raisedSkillRating(current.get(skillId) ?? null, skillTargetLevel(plan.goalNodeId, plan.occupationId, skillId));
     if (current.has(skillId)) {
       return db
         .update(studentSkills)

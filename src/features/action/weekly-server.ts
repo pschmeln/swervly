@@ -3,7 +3,7 @@
  * The user id comes from the session. A plan id in the body must be that student's active plan.
  */
 import { and, eq } from "drizzle-orm";
-import { SKILLS } from "@/content/occupation-skills";
+import { skillRecord } from "@/features/action/setup";
 import { db } from "@/db";
 import {
   actionPlans,
@@ -429,7 +429,7 @@ async function readRatings(userId: string): Promise<{ name: string; rating: numb
       .where(eq(studentSkills.userId, userId));
     return rows.flatMap((row) => {
       if (row.rating < 1 || row.rating > 5) return [];
-      return [{ name: SKILLS[row.skillId]?.name ?? row.skillId, rating: row.rating }];
+      return [{ name: skillRecord(row.skillId)?.name ?? row.skillId, rating: row.rating }];
     });
   } catch (error) {
     if (isMissingOptionalActionTable(error) || isUndefinedTable(error) || isUndefinedColumn(error)) return [];
