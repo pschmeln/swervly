@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/db/schema";
 
+// server-only throws outside the Next bundler; @/lib/ai/tool imports it.
+vi.mock("server-only", () => ({}));
+
 /**
  * The read-only client is the only database the tools read. A missing
  * ADVISOR_READONLY_DATABASE_URL fails closed and never opens DATABASE_URL.

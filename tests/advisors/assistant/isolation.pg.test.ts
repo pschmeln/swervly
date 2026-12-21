@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { User } from "@/db/schema";
 import { advisorReadonlyDb } from "@/db/advisor-readonly";
 import { FULL_VIEW_FIELD_IDS } from "@/features/advisors/consent";
@@ -26,6 +26,9 @@ import {
   P7_UNSHARED_NOTE,
   p7StudentEmail,
 } from "../../../scripts/advisor-p7-markers";
+
+// server-only throws outside the Next bundler; @/lib/ai/tool imports it.
+vi.mock("server-only", () => ({}));
 
 /**
  * Real Postgres isolation for the P7 tools. Skipped unless both

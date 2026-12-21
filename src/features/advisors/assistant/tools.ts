@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool } from "@/lib/ai/tool";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { INSTRUMENT } from "@/content/mini-ipip";
