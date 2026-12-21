@@ -133,6 +133,8 @@ For every changed line, ask:
 
 ### 4.3 Prove it works
 
+`docs/FEATURES.md` maps each feature to its code folder, the route a user opens, and the tests that prove it.
+
 - **Unit tests** for any logic you changed (`tests/<area>/`).
 - **Route handlers** that touch user-owned rows: add or extend a test that uses `tests/review/memory-db.ts`. It applies real `WHERE` clauses, so a missing `userId` filter shows up as a real leak. Include a **cross-user test**: user B must get 404 and change nothing on user A's rows (see `tests/review/cross-user-authorization.test.ts`).
 - **Schema or data changes:** test the migration on a temporary Neon branch copied from production:
@@ -189,26 +191,7 @@ A change to any of these is always yellow, even if it's small. `scripts/prefligh
 
 ## 6. Pull request template
 
-```markdown
-## What
-<plain-language summary>
-
-## Why
-<the problem, with a Sentry/PostHog/issue link if there is one>
-
-## How I checked
-- scripts/preflight.sh: <exit code and notes>
-- Tests added/changed: <list>
-- Manual: <what you clicked or queried, at which width, on which environment>
-- Couldn't check: <anything, or "nothing">
-
-## Risk and undo
-- Could break: <what, for whom>
-- Undo: <revert this PR / promote previous Vercel deployment / follow-up migration>
-
-## Needs a human
-<migration to run, env var to add, dashboard setting, or "nothing">
-```
+`.github/pull_request_template.md` is the source of truth. Open the pull request from that file and fill in every line.
 
 ---
 
@@ -279,4 +262,14 @@ A human merges, and no agent does, when any of these is true:
 - the pull request changes these merge rules
 
 An agent never merges a change that loosens its own guardrails.
+
+### GitHub requires one approval
+
+Branch protection on `main` requires one approving review. GitHub does not let an account approve a pull request it opened. Because agents act under Peter's account rather than a separate bot account, a person other than the pull request author approves the pull request, and the Merger checks that approval before merging.
+
+### Evidence in every pull request
+
+- Open the pull request with `.github/pull_request_template.md` and fill in every line under "How I checked".
+- For a bug fix, name the test that failed before the fix and passed after it.
+- The **Check / evidence** job runs preflight on the pull request and writes the tier in its summary: exit 0 is a Tier 2 candidate, exit 3 is Tier 3. It warns when the description leaves out the evidence. The Merger reads that summary instead of trusting the description alone.
 
