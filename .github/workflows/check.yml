@@ -2,6 +2,7 @@ name: Check
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -22,3 +23,51 @@ jobs:
       # tsc runs before next build, and LayoutProps comes from generated route types.
       - run: npx next typegen
       - run: npm run check
+
+  # Shows the merge tier and whether the PR describes its evidence.
+  # Pull requests only: on main there is no branch to compare.
+  evidence:
+    name: evidence
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # Full history, and the PR branch by name: preflight fails on a shallow
+      # clone and on a detached HEAD.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+      - name: Run preflight and classify the tier
+        run: |
+          git fetch -q origin main
+          set +e
+          scripts/preflight.sh --no-build > preflight.txt 2>&1
+          code=$?
+          set -e
+          sed 's/\x1b\[[0-9;]*m//g' preflight.txt
+          {
+            echo "## Preflight"
+            echo
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' preflight.txt
+            echo '```'
+            case "$code" in
+              0) echo "**Tier 2 candidate:** preflight exit 0. The Merger may merge if every other gate in docs/AGENT_SAFETY.md section 10 holds." ;;
+              3) echo "**Tier 3:** preflight exit 3. A human merges this pull request." ;;
+              *) echo "**Preflight failed** (exit $code)." ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" -eq 0 ] || [ "$code" -eq 3 ]
+      - name: Check the pull request describes its evidence
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          missing=""
+          printf '%s' "$BODY" | grep -qi '## How I checked' || missing="$missing 'How I checked' section;"
+          printf '%s' "$BODY" | grep -qiE 'preflight(\.sh)?\**:? *\** *exit [013]' || missing="$missing preflight exit code;"
+          if [ -n "$missing" ]; then
+            echo "::warning::The pull request description is missing:$missing Use .github/pull_request_template.md."
+            echo "Missing:$missing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Pull request description includes its evidence." >> "$GITHUB_STEP_SUMMARY"
+          fi
