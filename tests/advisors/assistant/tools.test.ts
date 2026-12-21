@@ -10,6 +10,9 @@ import type { User } from "@/db/schema";
 const captured = vi.hoisted(() => ({ calls: [] as { sql: string; params: unknown[] }[] }));
 const readCalls = vi.hoisted(() => ({ gaps: [] as string[][], projects: [] as string[][] }));
 
+// server-only throws outside the Next bundler; @/lib/ai/tool imports it.
+vi.mock("server-only", () => ({}));
+
 vi.mock("@/db", async () => {
   const { drizzle } = await import("drizzle-orm/pg-proxy");
   const db = drizzle(async (sql, params) => {
