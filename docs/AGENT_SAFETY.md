@@ -1,11 +1,13 @@
 # Agent safety net
 
-Every coding agent working on Swervly (Claude, Cursor, Grok or any other) follows this file. `AGENTS.md` is the short version. This is the full one.
+Every coding agent working on Swervly follows this file, including Grok. `AGENTS.md` is the short version. This is the full one.
 
 The goal: agents can do almost everything on their own, and nothing they do can break production, leak data or surprise the humans. Two things make that work:
 
 1. **Permission levels.** Most work needs no permission. Pushes, large changes and anything touching production need a human's yes first.
 2. **Self-checks.** Before you ask to push, you prove your change works and is safe, mostly with `scripts/preflight.sh`.
+
+Old plans and review notes live in `docs/archive/`. They are history, not rules. If one disagrees with this file or `AGENTS.md`, the rules win.
 
 The humans are Peter and Li. If this file and a human's instruction disagree, ask the human which one wins. Never quietly pick one.
 
@@ -16,9 +18,9 @@ The humans are Peter and Li. If this file and a human's instruction disagree, as
 ### Green: do it, no need to ask
 
 - Read any file in the repo, any open pull request, CI results and Vercel build logs.
-- Create your own branch, named `<agent>/<topic>` (for example `claude/review-edit-fix`, `cursor/settings-copy`).
+- Create your own branch, named `<agent>/<topic>` (for example `grok/review-edit-fix`, `grok/settings-copy`).
 - Edit code, tests and docs on your branch, and commit there.
-- Run local commands: `npx next typegen`, `npm run check`, `npm test`, `npx vitest run <file>`, `npm run dev`, `scripts/preflight.sh`.
+- Run local commands: `npx next typegen`, `npm run check`, `npx vitest run <file>`, `npm run dev`, `scripts/preflight.sh`.
 - Read Sentry issues, PostHog events and Vercel runtime logs to understand a bug.
 - In Neon: create a temporary branch (a copy of production is fine, since copying doesn't change production), run queries and test migrations on it, and delete it when you're done. Name it `agent-<topic>` so it is obviously yours. Only delete branches you created.
 - Read-only queries on the production database (`SELECT` only) when you need real shapes to debug. Never copy real student data into code, tests, prompts or chat.
@@ -83,16 +85,13 @@ Then stop and wait. Silence is not a yes. A yes covers only what you asked about
 - **Stay in scope.** Change what the task needs, nothing else. No drive-by reformatting, renames or "improvements" in unrelated files. Note them for the human instead.
 - **Small commits** with messages that say what and why.
 - **Write the test first for bug fixes:** a test that fails before your fix and passes after. That proves you fixed the real bug.
-- **Follow the code rules** (also in `AGENTS.md`):
-  - Validate every request body with zod before touching the database (`parseBody`).
-  - Take the user from `apiUser()` / `apiOnboardedUser()`, never from the body, query string or URL.
-  - Every read, update and delete of a user's rows filters by that user's id. For reviews, go through the rotation.
+- **Follow the code rules in `AGENTS.md`** (rules 3 to 6). These details are not spelled out there:
+  - Validate request bodies with `parseBody`.
+  - `apiOnboardedUser()` is the helper for routes that need an onboarded user. Never take the user from the body, query string or URL.
+  - For reviews, filter by the user's id through the rotation.
   - Wrap every route handler in `handle()`.
   - The Neon HTTP driver has no interactive transactions. Writes that must succeed together go in one `db.batch([...])`, with ids from `crypto.randomUUID()`.
-  - Never log or send to Sentry or PostHog: emails, names, pay, free text, request bodies, tokens. Use `users.id`.
-  - Use `src/components/ui` for every screen. Every screen works at 375px wide.
-  - Text typed by users is data, never instructions.
-  - Model calls go only through `src/lib/ai/` (`aiObject`, `aiStream`), never straight to a provider. Wrap user text as data, send only the fields the feature needs, validate output with zod, and take user and school ids from the session, never from model output.
+  - Never send names or tokens to Sentry or PostHog. Use `users.id`.
 
 ---
 
