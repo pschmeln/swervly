@@ -41,15 +41,15 @@ jobs:
         run: |
           git fetch -q origin main
           set +e
-          scripts/preflight.sh --no-build > preflight.txt 2>&1
+          scripts/preflight.sh --no-build > /tmp/preflight.txt 2>&1
           code=$?
           set -e
-          sed 's/\x1b\[[0-9;]*m//g' preflight.txt
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/preflight.txt
           {
             echo "## Preflight"
             echo
             echo '```'
-            sed 's/\x1b\[[0-9;]*m//g' preflight.txt
+            sed 's/\x1b\[[0-9;]*m//g' /tmp/preflight.txt
             echo '```'
             case "$code" in
               0) echo "**Tier 2 candidate:** preflight exit 0. The Merger may merge if every other gate in docs/AGENT_SAFETY.md section 10 holds." ;;
