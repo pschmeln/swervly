@@ -233,7 +233,7 @@ Section 8 still applies: one agent per branch, and agents review each other's di
 ### The normal flow
 
 1. **Coding agent (Tier 1):** implements the task on a branch named `grok/<topic>`, runs `scripts/preflight.sh`, and opens a pull request after a human confirms the push.
-2. **Validation/testing agent (Tier 1):** works with the coding agent to check behavior, edge cases, cross-user tests and screens. It approves the pull request only when it has verified it, and sends problems back to the coding agent.
+2. **Validation/testing agent (Tier 1):** works with the coding agent to check behavior, edge cases, cross-user tests and screens. It posts `Validation: ... Verdict: approved` as a pull request comment only when it has verified it, and sends problems back to the coding agent.
 3. **Merger (Tier 2):** does one final critical review and squash-merges only when every Tier 2 gate below holds.
 4. **Human (Tier 3):** merges anything that preflight reports with exit `3`, and anything sensitive or large.
 
@@ -248,7 +248,7 @@ Only the agent Peter has designated as the Merger may merge, only by squash merg
 1. It did not write the pull request.
 2. `scripts/preflight.sh`, run on the pull request's branch, exits `0`: no sensitive files, not a large change, no failures.
 3. The GitHub **Check / check** and the **Vercel** preview are green.
-4. The validation/testing agent approved the pull request, and there are no unresolved review comments.
+4. The latest `Validation:` comment says `Verdict: approved`, was written after the latest push, and there are no unresolved review comments.
 5. The pull request does not change dependencies.
 
 If any gate fails or is unclear, the Merger does not merge. It reports why and leaves the merge to a human.
@@ -263,13 +263,34 @@ A human merges, and no agent does, when any of these is true:
 
 An agent never merges a change that loosens its own guardrails.
 
-### GitHub requires one approval
+### Review happens in pull request comments
 
-Branch protection on `main` requires one approving review. GitHub does not let an account approve a pull request it opened. Because agents act under Peter's account rather than a separate bot account, a person other than the pull request author approves the pull request, and the Merger checks that approval before merging.
+Branch protection on `main` requires a pull request and a passing **Check / check**. It does not require an approving review: `main-1` is set to 0 required approvals, because every agent acts under Peter's GitHub account and GitHub does not let an account approve its own pull request. So the independent review happens in pull request comments, in this order:
+
+1. The validation/testing agent posts a comment that starts with `Validation:`, says what it checked (tests, edge cases, cross-user tests, screens), and ends with `Verdict: approved` or `Verdict: changes needed`.
+2. The coding agent fixes anything marked "changes needed" and asks for another check.
+3. The Merger posts a comment that starts with `Merger review:`, with its own verdict and which tier gates passed.
+4. A review counts only if it was written after the latest push. If new commits land after a `Verdict: approved`, the validation/testing agent checks again.
+
+The agents cannot prove to GitHub which role wrote a comment, so this record depends on each agent naming its role honestly. Peter can read the comments at any time.
 
 ### Evidence in every pull request
 
 - Open the pull request with `.github/pull_request_template.md` and fill in every line under "How I checked".
 - For a bug fix, name the test that failed before the fix and passed after it.
 - The **Check / evidence** job runs preflight on the pull request and writes the tier in its summary: exit 0 is a Tier 2 candidate, exit 3 is Tier 3. It warns when the description leaves out the evidence. The Merger reads that summary instead of trusting the description alone.
+
+---
+
+## 11. Monthly harness review
+
+Once a month, run `scripts/harness-audit.sh`. It only reads. Use its output to decide:
+
+- **Repeated review comments:** if the same problem shows up in two or more pull requests, turn it into a lint rule, a test or a preflight check, then shorten the prose rule it replaces.
+- **Fixes after merges:** a fix or revert soon after a merge means a check missed something. Find out which check should have caught it.
+- **Missing evidence:** pull requests without "How I checked" or a preflight result.
+- **Text nobody needs:** agent-facing files that no recent task used, or that repeat another file. Propose archiving or trimming them; a human decides.
+- **Stale map:** paths in `docs/FEATURES.md` that no longer exist.
+
+Write the findings in a short note to Peter. Do not change rules in the same step.
 
