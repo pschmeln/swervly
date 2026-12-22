@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, Card, Checkbox, ErrorNote, Field, Textarea, TextInput } from "@/components/ui";
 import { dueCheckinWeek } from "@/features/action/adjust";
+import { postJson, readJson } from "@/features/action/client-json";
 import { ADVISOR_VISIBILITY_NOTICE } from "@/features/advisors/notice";
 import {
   REPLAN_CAP_MESSAGE,
@@ -27,38 +28,6 @@ const DIFFICULTIES: { value: Difficulty; label: string }[] = [
   { value: "about_right", label: "About right" },
   { value: "too_hard", label: "Too hard" },
 ];
-
-async function readJson(response: Response): Promise<unknown> {
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (response.ok && payload && typeof payload === "object" && "ok" in payload && payload.ok === true && "data" in payload) {
-    return payload.data;
-  }
-  const message =
-    payload &&
-    typeof payload === "object" &&
-    "error" in payload &&
-    payload.error &&
-    typeof payload.error === "object" &&
-    "message" in payload.error &&
-    typeof payload.error.message === "string"
-      ? payload.error.message
-      : "Something went wrong. Try again.";
-  throw new Error(message);
-}
-
-async function postJson(url: string, body: unknown): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return readJson(response);
-}
 
 function isView(value: unknown): value is WeeklyPlanView {
   return Boolean(value && typeof value === "object" && "planId" in value && "weeks" in value);

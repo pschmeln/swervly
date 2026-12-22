@@ -2,39 +2,12 @@
 
 import { useState } from "react";
 import { Button, Card, Checkbox, ErrorNote, Field, LikertScale, Textarea, TextInput } from "@/components/ui";
+import { postJson } from "@/features/action/client-json";
 import { NEXT_PROJECT_HREF, type ProjectFinishState } from "@/features/action/complete";
 import { SERVICE_FEEDBACK_NOTICE } from "@/features/advisors/notice";
 import { ROUTES } from "@/lib/constants";
 
 const RATING_LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"] as const;
-
-async function postJson(url: string, body: unknown): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (response.ok && payload && typeof payload === "object" && "ok" in payload && payload.ok === true && "data" in payload) {
-    return payload.data;
-  }
-  const message =
-    payload &&
-    typeof payload === "object" &&
-    "error" in payload &&
-    payload.error &&
-    typeof payload.error === "object" &&
-    "message" in payload.error &&
-    typeof payload.error.message === "string"
-      ? payload.error.message
-      : "Something went wrong. Try again.";
-  throw new Error(message);
-}
 
 function isState(value: unknown): value is ProjectFinishState {
   return Boolean(value && typeof value === "object" && "past" in value);

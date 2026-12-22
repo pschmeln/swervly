@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, ErrorNote, Field, LikertScale, Select, TextInput } from "@/components/ui";
+import { jsonErrorMessage, postJsonResponse, readPayload } from "@/features/action/client-json";
 import {
   BUDGET_PRESETS,
   BUDGET_USD,
@@ -37,17 +38,8 @@ function progressWidth(screen: Screen): string {
 }
 
 async function postSetup(url: string, body: unknown): Promise<PlanSetupView> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
+  const response = await postJsonResponse(url, body);
+  const payload = await readPayload(response);
   if (
     response.ok &&
     payload &&
@@ -60,17 +52,7 @@ async function postSetup(url: string, body: unknown): Promise<PlanSetupView> {
   ) {
     return payload.data as PlanSetupView;
   }
-  const message =
-    payload &&
-    typeof payload === "object" &&
-    "error" in payload &&
-    payload.error &&
-    typeof payload.error === "object" &&
-    "message" in payload.error &&
-    typeof payload.error.message === "string"
-      ? payload.error.message
-      : "Something went wrong. Try again.";
-  throw new Error(message);
+  throw new Error(jsonErrorMessage(payload));
 }
 
 function whole(value: string, min: number, max: number): number | null {
