@@ -7,8 +7,6 @@ The goal: agents can do almost everything on their own, and nothing they do can 
 1. **Permission levels.** Most work needs no permission. Pushes, large changes and anything touching production need a human's yes first.
 2. **Self-checks.** Before you ask to push, you prove your change works and is safe, mostly with `scripts/preflight.sh`.
 
-Old plans and review notes live in `docs/archive/`. They are history, not rules. If one disagrees with this file or `AGENTS.md`, the rules win.
-
 The humans are Peter and Li. If this file and a human's instruction disagree, ask the human which one wins. Never quietly pick one.
 
 ---
