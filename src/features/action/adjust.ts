@@ -69,11 +69,6 @@ export function behindByAWeek(tasks: readonly PaceTask[], currentWeek: number): 
   return oneWeek > 0 && unfinished >= oneWeek;
 }
 
-/** Ahead by at least one week: the current week is already fully done. */
-export function aheadByAWeek(tasks: readonly PaceTask[], currentWeek: number, totalWeeks: number): boolean {
-  return completedThrough(tasks, totalWeeks) >= currentWeek;
-}
-
 /** Weeks that are not fully finished. A week with no tasks yet is open. */
 export function openWeekNumbers(tasks: readonly PaceTask[], totalWeeks: number): number[] {
   const weeks: number[] = [];

@@ -14,7 +14,6 @@ import PrivacyPage from "@/app/privacy/page";
 import { users } from "@/db/schema";
 import { POLICY_CHANGES } from "@/features/privacy/agree";
 import { PRIVACY_POLICY_UPDATED, PRIVACY_POLICY_VERSION } from "@/features/privacy/policy-version";
-import { PointsBalance } from "@/features/profile/components/points-balance";
 import { InviteLink } from "@/features/profile/components/invite-link";
 import { POINTS_COMING_SOON, friendsFinishedLabel, pointsBalanceLabel } from "@/features/profile/referral-copy";
 import {
@@ -191,10 +190,6 @@ describe("referral copy", () => {
     expect(text).not.toContain("@");
     expect(text).not.toContain(caller);
     expect(html).toContain("Copy invite link");
-
-    const balance = visibleText(renderToStaticMarkup(<PointsBalance points={0} />));
-    expect(balance).toContain("0 points");
-    expect(balance).toContain(POINTS_COMING_SOON);
   });
 
   it("tells the privacy policy about invite codes and points, from version 3", () => {

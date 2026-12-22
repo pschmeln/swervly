@@ -1,12 +1,7 @@
 import { z } from "zod";
 import {
   ACTION_LIMITS,
-  EVIDENCE_LEVELS,
-  GOAL_LEVELS,
-  GOAL_SOURCES,
   SKILL_PROGRESS,
-  SKILL_SCOPES,
-  TASK_ORIGINS,
   TASK_PHASES,
   TASK_STATUSES,
 } from "@/features/action/types";
@@ -17,14 +12,9 @@ export const AtlasGoalNodeId = z
   .trim()
   .regex(/^((spec):[a-z0-9-]+|occ:onet:[0-9]{2}-[0-9]{4}[.][0-9]{2})$/, "Choose a specialization or occupation.");
 
-export const GoalSourceSchema = z.enum(GOAL_SOURCES);
-export const GoalLevelSchema = z.enum(GOAL_LEVELS);
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
-export const TaskOriginSchema = z.enum(TASK_ORIGINS);
 export const TaskPhaseSchema = z.enum(TASK_PHASES);
 export const SkillProgressSchema = z.enum(SKILL_PROGRESS);
-export const SkillScopeSchema = z.enum(SKILL_SCOPES);
-export const EvidenceLevelSchema = z.enum(EVIDENCE_LEVELS);
 
 /**
  * atlas_pursuing: server loads the saved Atlas mark — clients must not send a node id.
