@@ -2,50 +2,14 @@
 
 import { useRef, useState } from "react";
 import { Button, Card, ErrorNote, TextInput } from "@/components/ui";
+import { postJson, sendJson } from "@/features/action/client-json";
 import type { GeneratedProject } from "@/features/action/project-output";
 import { ROUTES } from "@/lib/constants";
 
 type SavedTask = { id: string; title: string; status: string; weekNumber: number };
 
-async function postJson(url: string, body: unknown): Promise<unknown> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return readJson(response);
-}
-
 async function sendTask(id: string, method: "PATCH" | "DELETE", body?: unknown): Promise<unknown> {
-  const response = await fetch(ROUTES.actionTask.replace("[id]", id), {
-    method,
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  return readJson(response);
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-  if (response.ok && payload && typeof payload === "object" && "ok" in payload && payload.ok === true && "data" in payload) {
-    return payload.data;
-  }
-  const message =
-    payload &&
-    typeof payload === "object" &&
-    "error" in payload &&
-    payload.error &&
-    typeof payload.error === "object" &&
-    "message" in payload.error &&
-    typeof payload.error.message === "string"
-      ? payload.error.message
-      : "Something went wrong. Try again.";
-  throw new Error(message);
+  return sendJson(ROUTES.actionTask.replace("[id]", id), method, body);
 }
 
 function isProject(value: unknown): value is GeneratedProject {
